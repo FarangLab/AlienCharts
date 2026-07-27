@@ -42,7 +42,7 @@ test("GitHub Pages demo renders and appends live data", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/demo/index.html");
 
-  await expect(page.locator("[data-chart-index]")).toHaveCount(20);
+  await expect(page.locator("[data-chart-index]")).toHaveCount(50);
   await expect(
     page.locator("[data-demo-toolbar]").getByRole("spinbutton"),
   ).toHaveCount(1);

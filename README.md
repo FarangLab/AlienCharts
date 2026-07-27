@@ -3,6 +3,13 @@
   <img src="./assets/aliencharts_title.svg" alt="AlienCharts" height="42">
 </h1>
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/aliencharts"><img alt="npm version" src="https://img.shields.io/npm/v/aliencharts?style=flat-square"></a>
+  <a href="https://www.npmjs.com/package/aliencharts"><img alt="npm downloads" src="https://img.shields.io/npm/dm/aliencharts?style=flat-square"></a>
+  <a href="https://faranglab.github.io/AlienCharts/"><img alt="Live demo" src="https://img.shields.io/badge/demo-live-brightgreen?style=flat-square"></a>
+  <a href="https://github.com/FarangLab/AlienCharts/actions/workflows/ci.yml"><img alt="Build and tests status" src="https://img.shields.io/github/actions/workflow/status/FarangLab/AlienCharts/ci.yml?branch=main&amp;label=build%20%26%20tests&amp;style=flat-square"></a>
+</p>
+
 GPU-rendered chart grid for multi-metric dashboards — such as monitoring AI training runs, where you need many live-updating charts with millions of points each.
 
 By rendering every series with WebGL, AlienCharts keeps dense chart grids smooth where SVG/Canvas libraries stall.
