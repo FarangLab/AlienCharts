@@ -168,6 +168,57 @@ test("vanilla renders, updates, interacts, and cleans up", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("large grids keep the WebGL surface viewport-sized", async ({ page }) => {
+  await page.goto("/examples/vanilla.html");
+  await page.evaluate(async () => {
+    const { createLineSeries } = await import("/src/vanilla/index.js");
+    const charts = Array.from({ length: 271 }, (_, chartIndex) => ({
+      id: `large-grid-chart-${chartIndex}`,
+      title: `Large grid chart ${chartIndex}`,
+      series: Array.from({ length: 2 }, (_, seriesIndex) =>
+        createLineSeries({
+          id: `large-grid-series-${chartIndex}-${seriesIndex}`,
+          name: `Series ${seriesIndex}`,
+          color: seriesIndex ? "#22c55e" : "#38bdf8",
+          x: [0, 1, 2, 3],
+          y: [seriesIndex, seriesIndex + 1, seriesIndex, seriesIndex + 2],
+        })),
+    }));
+    window.alienchartsExample.controller.setOptions({
+      charts,
+      columns: 3,
+    });
+  });
+
+  await expect(page.locator("[data-chart-index]")).toHaveCount(271);
+  const initial = await page.locator("canvas").evaluate((canvas) => {
+    const host = canvas.parentElement;
+    return {
+      canvasHeight: canvas.height,
+      dpr: Math.min(2, window.devicePixelRatio || 1),
+      hostClientHeight: host.clientHeight,
+      hostScrollHeight: host.scrollHeight,
+    };
+  });
+  expect(initial.hostScrollHeight).toBeGreaterThan(32768);
+  expect(initial.canvasHeight).toBeLessThanOrEqual(
+    Math.floor(initial.hostClientHeight * initial.dpr),
+  );
+  const renderedImageSize = async () =>
+    (await page.locator("canvas").screenshot()).byteLength;
+  await expect.poll(renderedImageSize).toBeGreaterThan(5000);
+
+  await page.evaluate(() => {
+    const { controller } = window.alienchartsExample;
+    controller.container.scrollTop = controller.container.scrollHeight;
+  });
+  await expect.poll(() => page.locator("canvas").evaluate((canvas) =>
+    canvas.style.transform,
+  )).not.toBe("translate(0px, 0px)");
+  await expect(page.locator("[data-chart-index]").last()).toBeVisible();
+  await expect.poll(renderedImageSize).toBeGreaterThan(5000);
+});
+
 test("zoomed drawings are clipped to their owning chart plot", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

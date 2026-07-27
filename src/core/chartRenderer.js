@@ -583,6 +583,8 @@ const drawChartLayouts = ({
   getAppendAnimatedPoint,
   movingAverageByChart,
   seriesOrderByChart,
+  viewportOffsetX = 0,
+  viewportOffsetY = 0,
 }) => {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const pixelWidth = Math.max(1, Math.floor(width * dpr));
@@ -607,9 +609,14 @@ const drawChartLayouts = ({
     const state =
       viewStateRef.current.get(chart.id) ||
       getInitialView(chart, initialVisiblePoints);
+    const renderPlot = {
+      ...plot,
+      x: plot.x - viewportOffsetX,
+      y: plot.y - viewportOffsetY,
+    };
     const scaledPlot = {
-      x: plot.x * dpr,
-      y: plot.y * dpr,
+      x: renderPlot.x * dpr,
+      y: renderPlot.y * dpr,
       width: plot.width * dpr,
       height: plot.height * dpr,
     };
@@ -645,7 +652,7 @@ const drawChartLayouts = ({
       now,
       pixelHeight,
       pixelWidth,
-      plot,
+      plot: renderPlot,
       scaledPlot,
       seriesOrderByChart,
       state,

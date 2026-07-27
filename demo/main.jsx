@@ -68,10 +68,10 @@ function DemoSite() {
           Button={DemoButton}
           Input={DemoInput}
           Switch={DemoSwitch}
-          initialChartCount={20}
+          initialChartCount={50}
           initialColumns={3}
           initialLiveAppend
-          initialPointCount={500000}
+          initialPointCount={100000}
           initialSeriesPerChart={2}
           showDatasetControls={false}
         />

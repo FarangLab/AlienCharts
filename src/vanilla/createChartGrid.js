@@ -482,7 +482,18 @@ class ChartGridController {
     const focusState = this.captureControlFocus();
     if (this.structureDirty) this.renderStructure();
     this.layouts = this.getLayouts(false);
-    this.axisOverlays = this.drawSurface(this.surface, this.layouts, this.container.scrollWidth, this.container.scrollHeight);
+    const viewportOffsetX = this.container.scrollLeft;
+    const viewportOffsetY = this.container.scrollTop;
+    this.canvas.style.transform =
+      `translate(${viewportOffsetX}px, ${viewportOffsetY}px)`;
+    this.axisOverlays = this.drawSurface(
+      this.surface,
+      this.layouts,
+      this.container.clientWidth,
+      this.container.clientHeight,
+      viewportOffsetX,
+      viewportOffsetY,
+    );
     this.updateCells(this.layouts, this.axisOverlays, false);
     if (this.fullscreenChartId) {
       this.fullscreenLayouts = this.getLayouts(true);
@@ -525,7 +536,14 @@ class ChartGridController {
     }
   }
 
-  drawSurface(surface, layouts, width, height) {
+  drawSurface(
+    surface,
+    layouts,
+    width,
+    height,
+    viewportOffsetX = 0,
+    viewportOffsetY = 0,
+  ) {
     if (!surface) return {};
     return drawChartLayouts({
       canvas: surface.canvas,
@@ -543,6 +561,8 @@ class ChartGridController {
       getAppendAnimatedPoint: (payload) => this.animator.getPoint(payload),
       movingAverageByChart: this.movingAverageByChart,
       seriesOrderByChart: this.options.seriesOrderByChart,
+      viewportOffsetX,
+      viewportOffsetY,
     });
   }
 
