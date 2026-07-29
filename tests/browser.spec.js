@@ -234,6 +234,10 @@ test("solid, dashed, and dotted line series render together", async ({
         id: `style-${lineStyle}`,
         name: lineStyle,
         color: colors[index],
+        tags:
+          index === 0
+            ? [{ label: "★ Top performer", tone: "success" }]
+            : [],
         lineStyle,
         x: [0, 1, 2, 3, 4],
         y: [index, index + 1, index + 0.5, index + 1.5, index + 1],
@@ -256,6 +260,10 @@ test("solid, dashed, and dotted line series render together", async ({
     ),
   );
   expect(styles).toEqual(["solid", "dashed", "dotted"]);
+  await page.locator("[data-chart-index]").hover({
+    position: { x: 220, y: 140 },
+  });
+  await expect(page.getByText("★ Top performer")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

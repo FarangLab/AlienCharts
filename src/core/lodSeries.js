@@ -88,10 +88,19 @@ const concatTyped = (Type, left, right) => {
 };
 
 class LodSeries {
-  constructor({ id, name, color, x, y, maxLevels = DEFAULT_MAX_LEVELS }) {
+  constructor({
+    id,
+    name,
+    color,
+    tags = [],
+    x,
+    y,
+    maxLevels = DEFAULT_MAX_LEVELS,
+  }) {
     this.id = id;
     this.name = name || id;
     this.color = color || "#38bdf8";
+    this.tags = Array.isArray(tags) ? tags : [];
     this.maxLevels = maxLevels;
     const initialX = toTypedArray(x, Float64Array);
     const initialY = toTypedArray(y, Float32Array);

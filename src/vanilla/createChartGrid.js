@@ -87,6 +87,46 @@ const escapeHtml = (value) => String(value ?? "")
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&#039;");
 
+const TOOLTIP_TAG_TONE_CLASSES = Object.freeze({
+  neutral:
+    "border-border/60 bg-accent/55 text-accent-foreground",
+  info:
+    "border-primary/35 bg-primary/10 text-primary",
+  success:
+    "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  warning:
+    "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  destructive:
+    "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-400",
+});
+
+const tooltipTagsHtml = (tags) => {
+  if (!Array.isArray(tags)) return "";
+  const values = tags.flatMap((tag) => {
+    const label = String(
+      typeof tag === "string" ? tag : tag?.label ?? "",
+    ).trim();
+    if (!label) return [];
+    const requestedTone =
+      typeof tag === "object" && tag ? tag.tone : "neutral";
+    const tone = Object.prototype.hasOwnProperty.call(
+      TOOLTIP_TAG_TONE_CLASSES,
+      requestedTone,
+    )
+      ? requestedTone
+      : "neutral";
+    return [{ label, tone }];
+  });
+  if (!values.length) return "";
+
+  return `<div data-series-tags class="mt-1 flex flex-wrap gap-1">${values
+    .map(
+      ({ label, tone }) =>
+        `<span data-series-tag class="inline-flex max-w-full items-center truncate rounded-sm border px-1 py-0.5 text-[10px] leading-none ${TOOLTIP_TAG_TONE_CLASSES[tone]}">${escapeHtml(label)}</span>`,
+    )
+    .join("")}</div>`;
+};
+
 const withAlpha = (color, alpha) => {
   const value = String(color || DEFAULT_CHART_BACKGROUND).trim();
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
@@ -726,7 +766,7 @@ class ChartGridController {
     </div>`;
     return `<div class="pointer-events-none absolute z-20 border-l border-foreground/40" style="left:${crosshair.x}px;top:0;height:100%"></div><div class="pointer-events-none absolute z-20 border-t border-foreground/40" style="top:${crosshair.y}px;left:0;width:100%"></div>
       ${pointLayer}
-      <div data-crosshair-tooltip class="pointer-events-none absolute z-30 w-[220px] rounded-sm border border-border/70 bg-popover/80 px-2 py-1.5 text-xs text-popover-foreground shadow-sm backdrop-blur-sm" style="left:${crosshair.tooltipX}px;top:${crosshair.tooltipY}px"><div class="mb-1 font-medium">${escapeHtml(xAxisLabel)}: ${escapeHtml(crosshair.categoryLabel ?? this.options.formatXValue(crosshair.xValue))}</div>${crosshair.points.map((point) => `<div class="grid grid-cols-[auto_1fr] gap-x-2"><span class="mt-1 size-2 rounded-full" style="background:${point.color}"></span><div class="min-w-0"><div class="truncate text-muted-foreground">${escapeHtml(point.name)}</div><div class="tabular-nums">${escapeHtml(this.options.formatYValue(point.yValue))}</div></div></div>`).join("")}</div>`;
+      <div data-crosshair-tooltip class="pointer-events-none absolute z-30 w-[260px] rounded-sm border border-border/70 bg-popover/80 px-2 py-1.5 text-xs text-popover-foreground shadow-sm backdrop-blur-sm" style="left:${crosshair.tooltipX}px;top:${crosshair.tooltipY}px"><div class="mb-1 font-medium">${escapeHtml(xAxisLabel)}: ${escapeHtml(crosshair.categoryLabel ?? this.options.formatXValue(crosshair.xValue))}</div>${crosshair.points.map((point) => `<div class="grid grid-cols-[auto_1fr] gap-x-2 py-0.5"><span class="mt-1 size-2 rounded-full" style="background:${point.color}"></span><div class="min-w-0"><div class="truncate text-muted-foreground">${escapeHtml(point.name)}</div><div class="tabular-nums">${escapeHtml(this.options.formatYValue(point.yValue))}</div>${tooltipTagsHtml(point.tags)}</div></div>`).join("")}</div>`;
   }
 
   rectangleOverlayHtml() {
@@ -1154,7 +1194,7 @@ class ChartGridController {
       );
       const data = { x: category, y: visible.y[index] };
       const screen = transform.dataToScreen(data);
-      return { id: series.id, name: series.name, color: series.color, x: screen.x, y: screen.y, xValue: visible.x[index], yValue: data.y };
+      return { id: series.id, name: series.name, color: series.color, tags: series.tags, x: screen.x, y: screen.y, xValue: visible.x[index], yValue: data.y };
     }).filter(Boolean);
     if (!points.length) return this.clearCrosshair();
     const nearest = points.reduce((best, item) => {
@@ -1174,8 +1214,8 @@ class ChartGridController {
       categoryLabel: getCategoryLabel(layout.chart, nearest.xValue),
       points,
       plot: { ...layout.plot },
-      tooltipX: point.x + 232 > layout.rect.x + layout.rect.width ? point.x - 232 : point.x + 12,
-      tooltipY: clamp(point.y + 12, layout.plot.y, layout.rect.y + layout.rect.height - 96),
+      tooltipX: point.x + 272 > layout.rect.x + layout.rect.width ? point.x - 272 : point.x + 12,
+      tooltipY: clamp(point.y + 12, layout.plot.y, layout.rect.y + layout.rect.height - 140),
     };
     this.requestRender();
   }

@@ -10,10 +10,23 @@ export type NumericArray =
   | Int32Array
   | Uint32Array;
 
+export type SeriesTagTone =
+  | "neutral"
+  | "info"
+  | "success"
+  | "warning"
+  | "destructive";
+
+export interface SeriesTag {
+  label: string;
+  tone?: SeriesTagTone;
+}
+
 export interface SeriesOptions {
   id: string;
   name?: string;
   color?: string;
+  tags?: Array<string | SeriesTag>;
   x?: NumericArray;
   y?: NumericArray;
   maxLevels?: number;
@@ -36,6 +49,7 @@ export class LineSeries {
   id: string;
   name: string;
   color: string;
+  tags: Array<string | SeriesTag>;
   lineStyle: "solid" | "dashed" | "dotted";
   maxLevels: number;
   readonly type: "line";
@@ -63,6 +77,7 @@ export class BarSeries {
   id: string;
   name: string;
   color: string;
+  tags: Array<string | SeriesTag>;
   maxLevels: number;
   readonly type: "bar";
   readonly orientation: BarOrientation;

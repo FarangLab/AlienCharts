@@ -61,6 +61,15 @@ test("coordinate transforms preserve semantic coordinates in both orientations",
 test("chart descriptors validate types and expose feature capabilities", () => {
   expect(createSeries).toBe(createLineSeries);
   const line = createLineSeries({ id: "line", x: [0], y: [1] });
+  const taggedLine = createLineSeries({
+    id: "tagged-line",
+    tags: [
+      { label: "★ Top performer", tone: "success" },
+      "Baseline",
+    ],
+    x: [0],
+    y: [1],
+  });
   const dashedLine = createLineSeries({
     id: "dashed-line",
     lineStyle: "dashed",
@@ -93,6 +102,10 @@ test("chart descriptors validate types and expose feature capabilities", () => {
     },
   });
   expect(line.lineStyle).toBe("solid");
+  expect(taggedLine.tags).toEqual([
+    { label: "★ Top performer", tone: "success" },
+    "Baseline",
+  ]);
   expect(dashedLine.lineStyle).toBe("dashed");
   expect(dottedLine.lineStyle).toBe("dotted");
   expect(() =>
