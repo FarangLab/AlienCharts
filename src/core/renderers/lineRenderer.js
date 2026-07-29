@@ -12,6 +12,8 @@ const AA_LINE_WIDTH_PX = 1.5;
 const AA_EDGE_WIDTH_PX = 1;
 const DASH_LENGTH_PX = 7;
 const DASH_GAP_PX = 5;
+const DOTTED_LENGTH_PX = 2;
+const DOTTED_GAP_PX = 4;
 
 const LINE_VERTEX_SOURCE = `#version 300 es
   in vec2 a_xy;
@@ -180,48 +182,47 @@ const projectDataToPixel = ({ x, y, state, yRange, plot }) => ({
   y: plot.y + ((yRange.maxY - y) / (yRange.maxY - yRange.minY)) * plot.height,
 });
 
-const fillDashedSeriesSegments = ({
-  vertices,
+const buildPatternedSeriesSegments = ({
   visiblePoints,
   pointCount,
+  animatedPoint,
   state,
   yRange,
   plot,
+  pattern,
 }) => {
-  let offset = 0;
+  const vertices = [];
   let distance = 0;
-  const dashTotal = DASH_LENGTH_PX + DASH_GAP_PX;
+  const [lineLength, gapLength] = pattern;
+  const patternLength = lineLength + gapLength;
   for (let index = 0; index < pointCount - 1; index += 1) {
-    const start = { x: visiblePoints.x[index], y: visiblePoints.y[index] };
-    const end = {
-      x: visiblePoints.x[index + 1],
-      y: visiblePoints.y[index + 1],
-    };
+    const start = getSeriesPoint(visiblePoints, animatedPoint, index);
+    const end = getSeriesPoint(visiblePoints, animatedPoint, index + 1);
     const startPx = projectDataToPixel({ ...start, state, yRange, plot });
     const endPx = projectDataToPixel({ ...end, state, yRange, plot });
     const pixelLength = Math.hypot(endPx.x - startPx.x, endPx.y - startPx.y);
     if (!Number.isFinite(pixelLength) || pixelLength <= 0) continue;
     let consumed = 0;
     while (consumed < pixelLength) {
-      const phase = distance % dashTotal;
+      const phase = distance % patternLength;
       const boundary =
-        phase < DASH_LENGTH_PX ? DASH_LENGTH_PX - phase : dashTotal - phase;
+        phase < lineLength ? lineLength - phase : patternLength - phase;
       const step = Math.min(boundary, pixelLength - consumed);
-      if (phase < DASH_LENGTH_PX) {
-        if (offset + 4 > vertices.length) return offset / 2;
+      if (phase < lineLength) {
         const t0 = consumed / pixelLength;
         const t1 = (consumed + step) / pixelLength;
-        vertices[offset] = start.x + (end.x - start.x) * t0;
-        vertices[offset + 1] = start.y + (end.y - start.y) * t0;
-        vertices[offset + 2] = start.x + (end.x - start.x) * t1;
-        vertices[offset + 3] = start.y + (end.y - start.y) * t1;
-        offset += 4;
+        vertices.push(
+          start.x + (end.x - start.x) * t0,
+          start.y + (end.y - start.y) * t0,
+          start.x + (end.x - start.x) * t1,
+          start.y + (end.y - start.y) * t1,
+        );
       }
       consumed += step;
       distance += step;
     }
   }
-  return offset / 2;
+  return vertices;
 };
 
 const normalizeMovingAverage = (movingAverage) => {
@@ -442,7 +443,9 @@ export const createLineRenderer = (gl) => {
         Boolean(movingAverage?.hideBase);
 
       if (!hideBaseSeries) {
-        getOrderedSeries(chart, seriesOrderByChart).forEach((series) => {
+        const orderedSeries = getOrderedSeries(chart, seriesOrderByChart);
+        orderedSeries.forEach((series) => {
+          if (series.lineStyle && series.lineStyle !== "solid") return;
           let visiblePoints = series.getVisiblePoints(
             state.xMin,
             state.xMax,
@@ -566,6 +569,93 @@ export const createLineRenderer = (gl) => {
           );
           gl.drawArrays(gl.LINE_STRIP, 0, pointCount);
         });
+
+        const patternedSeries = orderedSeries.filter(
+          (series) =>
+            series.lineStyle === "dashed" ||
+            series.lineStyle === "dotted",
+        );
+        if (patternedSeries.length) {
+          gl.disable(gl.BLEND);
+          gl.useProgram(program);
+          gl.enableVertexAttribArray(locations.aXy);
+          setCommonUniforms(
+            locations,
+            pixelWidth,
+            pixelHeight,
+            scaledPlot,
+            state,
+            yRange,
+          );
+          patternedSeries.forEach((series) => {
+            let visiblePoints = series.getVisiblePoints(
+              state.xMin,
+              state.xMax,
+              plot.width,
+            );
+            let singlePointEndpoint = null;
+            if (visiblePoints.pointCount < 2) {
+              const singlePointSegment = getSinglePointSegment({
+                series,
+                state,
+                yRange,
+                plot,
+              });
+              if (!singlePointSegment) return;
+              visiblePoints = singlePointSegment;
+              singlePointEndpoint = singlePointSegment.endpoint;
+            }
+            const animatedPoint = singlePointEndpoint
+              ? null
+              : getAppendAnimatedPoint({
+                  seriesId: series.id,
+                  visiblePoints,
+                  now,
+                });
+            const pointCount =
+              animatedPoint?.pointCount ?? visiblePoints.pointCount;
+            if (animatedPoint) {
+              seriesEndpoints.set(series.id, {
+                x: animatedPoint.x,
+                y: animatedPoint.y,
+              });
+            } else if (singlePointEndpoint) {
+              seriesEndpoints.set(series.id, singlePointEndpoint);
+            }
+            const vertices = buildPatternedSeriesSegments({
+              visiblePoints,
+              pointCount,
+              animatedPoint,
+              state,
+              yRange,
+              plot,
+              pattern:
+                series.lineStyle === "dotted"
+                  ? [DOTTED_LENGTH_PX, DOTTED_GAP_PX]
+                  : [DASH_LENGTH_PX, DASH_GAP_PX],
+            });
+            if (vertices.length < 4) return;
+            const [r, g, b] = hexToRgb(series.color);
+            gl.uniform3f(locations.uColor, r, g, b);
+            const entry = getDynamicBuffer(
+              gl,
+              buffers,
+              series.id,
+              vertices.length,
+            );
+            entry.vertices.set(vertices, 0);
+            gl.bindBuffer(gl.ARRAY_BUFFER, entry.buffer);
+            gl.vertexAttribPointer(locations.aXy, 2, gl.FLOAT, false, 0, 0);
+            gl.bufferSubData(
+              gl.ARRAY_BUFFER,
+              0,
+              entry.vertices,
+              0,
+              vertices.length,
+            );
+            gl.drawArrays(gl.LINES, 0, vertices.length / 2);
+          });
+        }
       }
 
       const movingSeries = getMovingAverageSeriesForChart({
@@ -597,21 +687,22 @@ export const createLineRenderer = (gl) => {
             plot.width,
           );
           if (visiblePoints.pointCount < 2) return;
-          const entry = getDynamicBuffer(
-            gl,
-            buffers,
-            series.id,
-            visiblePoints.pointCount * 8 * 2,
-          );
-          const drawVertexCount = fillDashedSeriesSegments({
-            vertices: entry.vertices,
+          const vertices = buildPatternedSeriesSegments({
             visiblePoints,
             pointCount: visiblePoints.pointCount,
             state,
             yRange,
             plot,
+            pattern: [DASH_LENGTH_PX, DASH_GAP_PX],
           });
-          if (drawVertexCount < 2) return;
+          if (vertices.length < 4) return;
+          const entry = getDynamicBuffer(
+            gl,
+            buffers,
+            series.id,
+            vertices.length,
+          );
+          entry.vertices.set(vertices, 0);
           const [r, g, b] = hexToRgb(series.color);
           gl.uniform3f(locations.uColor, r, g, b);
           gl.bindBuffer(gl.ARRAY_BUFFER, entry.buffer);
@@ -621,9 +712,9 @@ export const createLineRenderer = (gl) => {
             0,
             entry.vertices,
             0,
-            drawVertexCount * 2,
+            vertices.length,
           );
-          gl.drawArrays(gl.LINES, 0, drawVertexCount);
+          gl.drawArrays(gl.LINES, 0, vertices.length / 2);
         });
       }
       gl.disable(gl.BLEND);

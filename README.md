@@ -175,7 +175,12 @@ Framework-neutral data helpers are also available from the package root:
 import { createLineSeries, createMockCharts, LineSeries } from "aliencharts";
 ```
 
-`createLineSeries(options)` accepts an id, optional name/color, X/Y arrays or typed arrays, and an optional maximum LOD level count. Its `append(xValues, yValues)` method efficiently extends the typed backing arrays. The existing `createSeries(options)` API remains available as a backward-compatible alias.
+`createLineSeries(options)` accepts an id, optional name/color, X/Y arrays or
+typed arrays, an optional maximum LOD level count, and `lineStyle` set to
+`"solid"`, `"dashed"`, or `"dotted"`. Its
+`append(xValues, yValues)` method efficiently extends the typed backing arrays.
+The existing `createSeries(options)` API remains available as a
+backward-compatible alias.
 
 ### Bar series
 

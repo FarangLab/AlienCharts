@@ -219,6 +219,46 @@ test("large grids keep the WebGL surface viewport-sized", async ({ page }) => {
   await expect.poll(renderedImageSize).toBeGreaterThan(5000);
 });
 
+test("solid, dashed, and dotted line series render together", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/examples/vanilla.html");
+  await page.evaluate(async () => {
+    const { createLineSeries } = await import("/src/vanilla/index.js");
+    const styles = ["solid", "dashed", "dotted"];
+    const colors = ["#38bdf8", "#64748b", "#f97316"];
+    const series = styles.map((lineStyle, index) =>
+      createLineSeries({
+        id: `style-${lineStyle}`,
+        name: lineStyle,
+        color: colors[index],
+        lineStyle,
+        x: [0, 1, 2, 3, 4],
+        y: [index, index + 1, index + 0.5, index + 1.5, index + 1],
+      }),
+    );
+    window.alienchartsExample.controller.setOptions({
+      charts: [{ id: "line-styles", title: "Line styles", series }],
+      antialiasLines: true,
+      columns: 1,
+    });
+  });
+
+  await expect(page.locator("[data-chart-index]")).toHaveCount(1);
+  await expect.poll(() =>
+    page.locator("canvas").screenshot().then((image) => image.byteLength),
+  ).toBeGreaterThan(5000);
+  const styles = await page.evaluate(() =>
+    window.alienchartsExample.controller.options.charts[0].series.map(
+      (series) => series.lineStyle,
+    ),
+  );
+  expect(styles).toEqual(["solid", "dashed", "dotted"]);
+  expect(errors).toEqual([]);
+});
+
 test("zoomed drawings are clipped to their owning chart plot", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

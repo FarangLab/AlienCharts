@@ -61,6 +61,18 @@ test("coordinate transforms preserve semantic coordinates in both orientations",
 test("chart descriptors validate types and expose feature capabilities", () => {
   expect(createSeries).toBe(createLineSeries);
   const line = createLineSeries({ id: "line", x: [0], y: [1] });
+  const dashedLine = createLineSeries({
+    id: "dashed-line",
+    lineStyle: "dashed",
+    x: [0],
+    y: [1],
+  });
+  const dottedLine = createLineSeries({
+    id: "dotted-line",
+    lineStyle: "dotted",
+    x: [0],
+    y: [1],
+  });
   const bar = createBarSeries({
     id: "bar",
     orientation: "horizontal",
@@ -80,6 +92,14 @@ test("chart descriptors validate types and expose feature capabilities", () => {
       movingAverage: true,
     },
   });
+  expect(line.lineStyle).toBe("solid");
+  expect(dashedLine.lineStyle).toBe("dashed");
+  expect(dottedLine.lineStyle).toBe("dotted");
+  expect(() =>
+    createLineSeries({ id: "invalid-style", lineStyle: "wavy" }),
+  ).toThrow(
+    'LineSeries lineStyle must be "solid", "dashed", or "dotted"',
+  );
   const barDescriptor = resolveChartDescriptor({
     id: "bar-chart",
     series: [bar],

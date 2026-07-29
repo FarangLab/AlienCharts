@@ -19,6 +19,10 @@ export interface SeriesOptions {
   maxLevels?: number;
 }
 
+export interface LineSeriesOptions extends SeriesOptions {
+  lineStyle?: "solid" | "dashed" | "dotted";
+}
+
 export interface VisibleSeriesPoints {
   x: Float64Array;
   y: Float32Array;
@@ -27,11 +31,12 @@ export interface VisibleSeriesPoints {
 }
 
 export class LineSeries {
-  constructor(options: SeriesOptions);
+  constructor(options: LineSeriesOptions);
 
   id: string;
   name: string;
   color: string;
+  lineStyle: "solid" | "dashed" | "dotted";
   maxLevels: number;
   readonly type: "line";
   readonly length: number;
@@ -195,8 +200,8 @@ export interface MockChartsOptions {
   pointCount?: number;
 }
 
-export function createLineSeries(options: SeriesOptions): LineSeries;
+export function createLineSeries(options: LineSeriesOptions): LineSeries;
 /** @deprecated Use createLineSeries for explicit line-series naming. */
-export function createSeries(options: SeriesOptions): LineSeries;
+export function createSeries(options: LineSeriesOptions): LineSeries;
 export function createBarSeries(options: BarSeriesOptions): BarSeries;
 export function createMockCharts(options?: MockChartsOptions): Chart[];

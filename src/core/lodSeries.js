@@ -230,9 +230,15 @@ class LodSeries {
 }
 
 export class LineSeries extends LodSeries {
-  constructor(options) {
+  constructor({ lineStyle = "solid", ...options }) {
     super(options);
+    if (!["solid", "dashed", "dotted"].includes(lineStyle)) {
+      throw new TypeError(
+        'LineSeries lineStyle must be "solid", "dashed", or "dotted"',
+      );
+    }
     this.type = "line";
+    this.lineStyle = lineStyle;
   }
 }
 
