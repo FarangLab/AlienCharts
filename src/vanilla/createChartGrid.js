@@ -1134,7 +1134,7 @@ class ChartGridController {
           WHEEL_SCALE_SENSITIVITY,
         ),
       );
-      this.requestRender();
+      this.refreshCrosshair(point, layout);
       return;
     }
     const state = this.viewStates.get(layout.chart.id);
@@ -1152,7 +1152,7 @@ class ChartGridController {
       X_SCALE_MAX_SPAN,
     );
     this.viewStates.set(layout.chart.id, { xMin: anchor - ratio * span, xMax: anchor + (1 - ratio) * span });
-    this.requestRender();
+    this.refreshCrosshair(point, layout);
   }
 
   handleContextMenu(event) {
@@ -1217,6 +1217,14 @@ class ChartGridController {
       tooltipX: point.x + 272 > layout.rect.x + layout.rect.width ? point.x - 272 : point.x + 12,
       tooltipY: clamp(point.y + 12, layout.plot.y, layout.rect.y + layout.rect.height - 140),
     };
+    this.requestRender();
+  }
+
+  refreshCrosshair(point, layout) {
+    if (this.crosshair?.chartId === layout.chart.id) {
+      this.updateCrosshair(point, layout);
+      return;
+    }
     this.requestRender();
   }
 

@@ -91,17 +91,44 @@ test("vanilla renders, updates, interacts, and cleans up", async ({ page }) => {
   await page.locator("[data-chart-index]").first().hover({
     position: { x: 300, y: 160 },
   });
+  const crosshairProjectionError = () => page.evaluate(() => {
+    const { controller } = window.alienchartsExample;
+    const crosshair = controller.crosshair;
+    const layout = controller.layouts.find(
+      (candidate) => candidate.chart.id === crosshair?.chartId,
+    );
+    if (!crosshair || !layout) return Number.POSITIVE_INFINITY;
+    const state = controller.viewStates.get(layout.chart.id);
+    const range = controller.getRange(layout, state);
+    const transform = controller.getTransform(layout, state, range);
+    return Math.max(
+      ...crosshair.points.map((point) => {
+        const projected = transform.dataToScreen({
+          x: point.xValue,
+          y: point.yValue,
+        });
+        return Math.hypot(projected.x - point.x, projected.y - point.y);
+      }),
+    );
+  });
   await page.keyboard.down("Shift");
   await page.mouse.wheel(0, -400);
   await page.keyboard.up("Shift");
   await expect.poll(() => page.evaluate(() =>
     window.alienchartsExample.controller.yScales.get("loss"),
   )).toBeLessThan(initialLineView.scale);
+  await expect.poll(crosshairProjectionError).toBeLessThan(0.01);
   const lineViewAfterVerticalZoom = await page.evaluate(() => {
     const state = window.alienchartsExample.controller.viewStates.get("loss");
     return state.xMax - state.xMin;
   });
   expect(lineViewAfterVerticalZoom).toBeCloseTo(initialLineView.span, 5);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => page.evaluate(() => {
+    const state = window.alienchartsExample.controller.viewStates.get("loss");
+    return state.xMax - state.xMin;
+  })).toBeLessThan(lineViewAfterVerticalZoom);
+  await expect.poll(crosshairProjectionError).toBeLessThan(0.01);
   await page.evaluate(() =>
     window.alienchartsExample.controller.resetChart("loss"),
   );
