@@ -37,10 +37,11 @@ const LINE_VERTEX_SOURCE = `#version 300 es
 const LINE_FRAGMENT_SOURCE = `#version 300 es
   precision highp float;
   uniform vec3 u_color;
+  uniform float u_opacity;
   out vec4 outColor;
 
   void main() {
-    outColor = vec4(u_color, 1.0);
+    outColor = vec4(u_color, u_opacity);
   }
 `;
 
@@ -89,6 +90,7 @@ const AA_VERTEX_SOURCE = `#version 300 es
 const AA_FRAGMENT_SOURCE = `#version 300 es
   precision highp float;
   uniform vec3 u_color;
+  uniform float u_opacity;
   uniform float u_lineHalfWidth;
   uniform float u_edgeWidth;
   in float v_side;
@@ -98,7 +100,7 @@ const AA_FRAGMENT_SOURCE = `#version 300 es
     float expand = u_lineHalfWidth + u_edgeWidth;
     float distanceFromCenter = abs(v_side) * expand;
     float alpha = 1.0 - smoothstep(u_lineHalfWidth, expand, distanceFromCenter);
-    outColor = vec4(u_color, alpha);
+    outColor = vec4(u_color, alpha * u_opacity);
   }
 `;
 
@@ -334,6 +336,7 @@ const getMovingAverageSeriesForChart = ({
 const getLineLocations = (gl, program) => Object.freeze({
   aXy: gl.getAttribLocation(program, "a_xy"),
   uColor: gl.getUniformLocation(program, "u_color"),
+  uOpacity: gl.getUniformLocation(program, "u_opacity"),
   uRect: gl.getUniformLocation(program, "u_rect"),
   uResolution: gl.getUniformLocation(program, "u_resolution"),
   uXRange: gl.getUniformLocation(program, "u_xRange"),
@@ -358,6 +361,7 @@ export const createLineRenderer = (gl) => {
     aSide: gl.getAttribLocation(antialiasProgram, "a_side"),
     aStart: gl.getAttribLocation(antialiasProgram, "a_start"),
     uColor: gl.getUniformLocation(antialiasProgram, "u_color"),
+    uOpacity: gl.getUniformLocation(antialiasProgram, "u_opacity"),
     uEdgeWidth: gl.getUniformLocation(antialiasProgram, "u_edgeWidth"),
     uLineHalfWidth:
       gl.getUniformLocation(antialiasProgram, "u_lineHalfWidth"),
@@ -397,6 +401,7 @@ export const createLineRenderer = (gl) => {
       descriptor,
       dpr,
       getAppendAnimatedPoint,
+      highlightedSeriesId,
       movingAverage,
       now,
       pixelHeight,
@@ -419,9 +424,9 @@ export const createLineRenderer = (gl) => {
         state,
         yRange,
       );
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       if (useAntialias) {
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.enableVertexAttribArray(aaLocations.aStart);
         gl.enableVertexAttribArray(aaLocations.aEnd);
         gl.enableVertexAttribArray(aaLocations.aSide);
@@ -432,9 +437,21 @@ export const createLineRenderer = (gl) => {
         );
         gl.uniform1f(aaLocations.uEdgeWidth, AA_EDGE_WIDTH_PX * dpr);
       } else {
-        gl.disable(gl.BLEND);
         gl.enableVertexAttribArray(locations.aXy);
       }
+
+      const opacityForSeries = (series) =>
+        highlightedSeriesId && series.id !== highlightedSeriesId ? 0.2 : 1;
+      const focusLast = (series) => {
+        const ordered = [...series];
+        if (!highlightedSeriesId) return ordered;
+        const index = ordered.findIndex(
+          (entry) => entry.id === highlightedSeriesId,
+        );
+        if (index < 0) return ordered;
+        ordered.push(...ordered.splice(index, 1));
+        return ordered;
+      };
 
       const seriesEndpoints = new Map();
       const hideBaseSeries =
@@ -443,7 +460,9 @@ export const createLineRenderer = (gl) => {
         Boolean(movingAverage?.hideBase);
 
       if (!hideBaseSeries) {
-        const orderedSeries = getOrderedSeries(chart, seriesOrderByChart);
+        const orderedSeries = focusLast(
+          getOrderedSeries(chart, seriesOrderByChart),
+        );
         orderedSeries.forEach((series) => {
           if (series.lineStyle && series.lineStyle !== "solid") return;
           let visiblePoints = series.getVisiblePoints(
@@ -482,6 +501,7 @@ export const createLineRenderer = (gl) => {
           }
           const [r, g, b] = hexToRgb(series.color);
           gl.uniform3f(activeLocations.uColor, r, g, b);
+          gl.uniform1f(activeLocations.uOpacity, opacityForSeries(series));
 
           if (useAntialias) {
             const requiredFloats =
@@ -576,7 +596,8 @@ export const createLineRenderer = (gl) => {
             series.lineStyle === "dotted",
         );
         if (patternedSeries.length) {
-          gl.disable(gl.BLEND);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
           gl.useProgram(program);
           gl.enableVertexAttribArray(locations.aXy);
           setCommonUniforms(
@@ -637,6 +658,7 @@ export const createLineRenderer = (gl) => {
             if (vertices.length < 4) return;
             const [r, g, b] = hexToRgb(series.color);
             gl.uniform3f(locations.uColor, r, g, b);
+            gl.uniform1f(locations.uOpacity, opacityForSeries(series));
             const entry = getDynamicBuffer(
               gl,
               buffers,
@@ -666,7 +688,8 @@ export const createLineRenderer = (gl) => {
         cache: movingAverageCache,
       });
       if (movingSeries.length) {
-        gl.disable(gl.BLEND);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(program);
         gl.enableVertexAttribArray(locations.aXy);
         setCommonUniforms(
@@ -705,6 +728,7 @@ export const createLineRenderer = (gl) => {
           entry.vertices.set(vertices, 0);
           const [r, g, b] = hexToRgb(series.color);
           gl.uniform3f(locations.uColor, r, g, b);
+          gl.uniform1f(locations.uOpacity, highlightedSeriesId ? 0.2 : 1);
           gl.bindBuffer(gl.ARRAY_BUFFER, entry.buffer);
           gl.vertexAttribPointer(locations.aXy, 2, gl.FLOAT, false, 0, 0);
           gl.bufferSubData(

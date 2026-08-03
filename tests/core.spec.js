@@ -10,6 +10,7 @@ import {
   getInitialView,
   getMinimumCategorySpan,
   getYRange,
+  formatValueWithMaxDigits,
 } from "../src/core/chartRenderer.js";
 import {
   createBarSeries,
@@ -20,6 +21,18 @@ import {
 const plot = { x: 10, y: 20, width: 200, height: 100 };
 const categoryRange = { min: 0, max: 10 };
 const valueRange = { min: -5, max: 15 };
+
+test("latest-value formatting limits displayed numeric digits", () => {
+  const format = (value) => String(value);
+  expect(formatValueWithMaxDigits(0.01234, format, 3)).toBe("0.01");
+  expect(formatValueWithMaxDigits(100.2, format, 3)).toBe("100");
+  expect(formatValueWithMaxDigits(1.996, format, 3)).toBe("2");
+  expect(formatValueWithMaxDigits(-12.56, format, 3)).toBe("-12.6");
+  expect(
+    formatValueWithMaxDigits(87.65, (value) => `${value}%`, 3),
+  ).toBe("87.7%");
+  expect(formatValueWithMaxDigits(0.01234, format, null)).toBe("0.01234");
+});
 
 test("coordinate transforms preserve semantic coordinates in both orientations", () => {
   const point = { x: 2.5, y: 10 };

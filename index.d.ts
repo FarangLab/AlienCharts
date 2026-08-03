@@ -181,6 +181,10 @@ export interface ChartGridOptions {
   };
   showToolbar?: boolean;
   showLatestValueLine?: boolean;
+  /** Maximum numeric digits in Y-axis tick and latest-value labels. Decimal points and signs do not count. */
+  latestValueLabelMaxDigits?: number | null;
+  /** Highlight a series when its latest-value label is hovered. */
+  highlightSeriesOnLatestValueHover?: boolean;
   showTooltips?: boolean;
   followLatest?: boolean;
   followVisibleLatest?: boolean;

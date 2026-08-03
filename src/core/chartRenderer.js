@@ -284,6 +284,19 @@ const formatCompactNumber = (value) => {
   return formatNumber(value);
 };
 
+const formatValueWithMaxDigits = (value, formatter, maxDigits) => {
+  const limit = Math.floor(Number(maxDigits));
+  if (!Number.isFinite(value) || !Number.isFinite(limit) || limit < 1) {
+    return formatter(value);
+  }
+  const absolute = Math.abs(value);
+  const integerDigits = absolute < 1
+    ? 1
+    : Math.floor(Math.log10(absolute)) + 1;
+  const decimalPlaces = Math.max(0, Math.min(100, limit - integerDigits));
+  return formatter(Number(value.toFixed(decimalPlaces)));
+};
+
 const normalizeRect = (start, end) => {
   if (!start || !end) return null;
   const left = Math.min(start.x, end.x);
@@ -538,6 +551,7 @@ const createAxisOverlay = ({
           const screen = transform.dataToScreen(endpoint);
           return {
             id: series.id,
+            name: series.name,
             color: series.color,
             textColor: getSeriesLabelTextColor(series),
             value: endpoint.y,
@@ -583,6 +597,7 @@ const drawChartLayouts = ({
   getAppendAnimatedPoint,
   movingAverageByChart,
   seriesOrderByChart,
+  highlightedSeriesByChart,
   viewportOffsetX = 0,
   viewportOffsetY = 0,
 }) => {
@@ -655,6 +670,7 @@ const drawChartLayouts = ({
       plot: renderPlot,
       scaledPlot,
       seriesOrderByChart,
+      highlightedSeriesId: highlightedSeriesByChart?.[chart.id],
       state,
       yRange,
     });
@@ -701,4 +717,5 @@ export {
   applyRectangleZoom,
   formatNumber,
   formatCompactNumber,
+  formatValueWithMaxDigits,
 };

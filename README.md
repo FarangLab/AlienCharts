@@ -249,6 +249,8 @@ For sparse or non-indexed numeric X values, use
 | `gridLines` | `false` | Line, Bar | Boolean or `{ xSpacing, ySpacing }`. |
 | `showToolbar` | `true` | Line, Bar | Focused-chart toolbar. |
 | `showLatestValueLine` | `true` | Line | Latest value connector and label. |
+| `latestValueLabelMaxDigits` | `null` | Line | Maximum numeric digits in Y-axis tick and latest-value labels. |
+| `highlightSeriesOnLatestValueHover` | `true` | Line | Hover a latest-value label to fade other lines and show the series name. |
 | `showTooltips` | `true` | Line, Bar | Crosshair and nearest-value tooltip. |
 | `xAxisLabel` | `STEP` | Line, Bar | Default tooltip label for the category/X value. |
 | `followLatest` | `false` | Line, Bar | Always follow appended values. |

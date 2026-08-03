@@ -39,6 +39,7 @@ import {
   applyRectangleZoom,
   formatNumber,
   formatCompactNumber,
+  formatValueWithMaxDigits,
 } from "../core/chartRenderer.js";
 
 const BASE_ROOT_CLASSES = ["aliencharts-root", "relative", "h-full", "overflow-y-auto"];
@@ -53,6 +54,8 @@ const DEFAULT_OPTIONS = Object.freeze({
   gridLines: false,
   showToolbar: true,
   showLatestValueLine: true,
+  latestValueLabelMaxDigits: null,
+  highlightSeriesOnLatestValueHover: true,
   showTooltips: true,
   followLatest: false,
   followVisibleLatest: true,
@@ -300,6 +303,7 @@ class ChartGridController {
     this.rectangleZoomChartId = null;
     this.rectangleZoomRect = null;
     this.crosshair = null;
+    this.hoveredLatestValue = null;
     this.drag = null;
     this.draftDrawing = null;
     this.drawingSession = null;
@@ -313,6 +317,7 @@ class ChartGridController {
     this.yBaseRanges = new Map();
     this.latestX = new Map();
     this.axisOverlays = {};
+    this.fullscreenAxisOverlays = {};
     this.layouts = [];
     this.fullscreenLayouts = [];
     this.addedClasses = BASE_ROOT_CLASSES.filter((name) => !container.classList.contains(name));
@@ -415,6 +420,12 @@ class ChartGridController {
     }
     if (hasOwn(next, "selectedDrawingId")) this.selectedDrawingId = next.selectedDrawingId ?? null;
     if (hasOwn(next, "movingAverageByChart")) this.movingAverageByChart = { ...(next.movingAverageByChart || {}) };
+    if (
+      hasOwn(next, "highlightSeriesOnLatestValueHover") &&
+      !next.highlightSeriesOnLatestValueHover
+    ) {
+      this.hoveredLatestValue = null;
+    }
     if (previousCharts !== this.options.charts || descriptorLayoutChanged || hasOwn(next, "columns") || hasOwn(next, "backgroundColor") || hasOwn(next, "gridLines")) this.structureDirty = true;
     this.initializeChartState();
     this.requestRender();
@@ -538,7 +549,10 @@ class ChartGridController {
     if (this.fullscreenChartId) {
       this.fullscreenLayouts = this.getLayouts(true);
       const axes = this.drawSurface(this.fullscreenSurface, this.fullscreenLayouts, this.fullscreenOverlay.clientWidth, this.fullscreenOverlay.clientHeight);
+      this.fullscreenAxisOverlays = axes;
       this.updateCells(this.fullscreenLayouts, axes, true);
+    } else {
+      this.fullscreenAxisOverlays = {};
     }
     this.renderOverlays();
     this.restoreControlFocus(focusState);
@@ -601,6 +615,10 @@ class ChartGridController {
       getAppendAnimatedPoint: (payload) => this.animator.getPoint(payload),
       movingAverageByChart: this.movingAverageByChart,
       seriesOrderByChart: this.options.seriesOrderByChart,
+      highlightedSeriesByChart:
+        this.options.highlightSeriesOnLatestValueHover && this.hoveredLatestValue
+        ? { [this.hoveredLatestValue.chartId]: this.hoveredLatestValue.seriesId }
+        : EMPTY_OBJECT,
       viewportOffsetX,
       viewportOffsetY,
     });
@@ -623,10 +641,28 @@ class ChartGridController {
       });
       const yAxis = node.querySelector("[data-y-axis]");
       yAxis.style.backgroundColor = withAlpha(this.options.backgroundColor, 0.78);
-      yAxis.innerHTML = (axis?.ticks || []).map((tick) => horizontal
-        ? `<div class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="left:${tick.left}px">${escapeHtml(this.options.formatYValue(tick.value))}</div>`
-        : `<div class="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="top:${tick.top}px">${escapeHtml(this.options.formatYValue(tick.value))}</div>`).join("") +
-        (axis?.latestValues || []).map((latest) => `<div class="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums shadow-sm" style="top:${latest.top}px;background:${latest.color};color:${getTextColor(latest.color)}">${escapeHtml(this.options.formatYValue(latest.value))}</div>`).join("");
+      yAxis.innerHTML = (axis?.ticks || []).map((tick) => {
+        const label = formatValueWithMaxDigits(
+          tick.value,
+          this.options.formatYValue,
+          this.options.latestValueLabelMaxDigits,
+        );
+        return horizontal
+          ? `<div data-y-axis-tick class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="left:${tick.left}px">${escapeHtml(label)}</div>`
+          : `<div data-y-axis-tick class="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="top:${tick.top}px">${escapeHtml(label)}</div>`;
+      }).join("") +
+        (axis?.latestValues || []).map((latest) => {
+          const interactive = this.options.highlightSeriesOnLatestValueHover;
+          const hovered =
+            this.hoveredLatestValue?.chartId === chart.id &&
+            this.hoveredLatestValue?.seriesId === latest.id;
+          const label = formatValueWithMaxDigits(
+            latest.value,
+            this.options.formatYValue,
+            this.options.latestValueLabelMaxDigits,
+          );
+          return `<div data-latest-value-label data-series-id="${escapeHtml(latest.id)}" data-series-name="${escapeHtml(latest.name)}" class="${interactive ? "pointer-events-auto cursor-default" : "pointer-events-none"} absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums shadow-sm" style="z-index:${hovered ? 2 : 1};top:${latest.top}px;background:${latest.color};color:${getTextColor(latest.color)}">${escapeHtml(label)}</div>`;
+        }).join("");
       const xAxis = node.querySelector("[data-x-axis]");
       xAxis.style.backgroundColor = withAlpha(this.options.backgroundColor, 0.7);
       xAxis.innerHTML = (axis?.xTicks || []).map((tick) => {
@@ -644,7 +680,15 @@ class ChartGridController {
           : `<div class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="left:${tick.left}px">${escapeHtml(label)}</div>`;
       }).join("");
       const latestLayer = node.querySelector("[data-latest-lines]");
-      latestLayer.innerHTML = this.options.showLatestValueLine ? (axis?.latestValues || []).filter((item) => item.left >= 0 && item.left <= axis.plotWidth).map((item) => `<div class="pointer-events-none absolute z-10 opacity-70" style="left:${padding.left + item.left}px;top:${padding.top + item.top}px;height:1px;width:${Math.max(0, axis.plotWidth - item.left)}px;background-image:repeating-linear-gradient(to right,${item.color} 0 4px,transparent 4px 8px)"></div>`).join("") : "";
+      latestLayer.innerHTML = this.options.showLatestValueLine ? (axis?.latestValues || []).filter((item) => item.left >= 0 && item.left <= axis.plotWidth).map((item) => {
+        const highlighted =
+          this.hoveredLatestValue?.chartId === chart.id &&
+          this.hoveredLatestValue?.seriesId === item.id;
+        const opacity = this.hoveredLatestValue
+          ? (highlighted ? 0.9 : 0.2)
+          : 0.7;
+        return `<div class="pointer-events-none absolute z-10" style="opacity:${opacity};left:${padding.left + item.left}px;top:${padding.top + item.top}px;height:1px;width:${Math.max(0, axis.plotWidth - item.left)}px;background-image:repeating-linear-gradient(to right,${item.color} 0 4px,transparent 4px 8px)"></div>`;
+      }).join("") : "";
       this.updateToolbar(node, chart, axis, fullscreen);
     });
   }
@@ -700,6 +744,7 @@ class ChartGridController {
     let html = this.drawingOverlayHtml(layouts);
     html += this.topMarkersHtml(layouts);
     html += this.crosshairHtml();
+    html += this.latestValueTooltipHtml(layouts);
     html += this.rectangleOverlayHtml();
     html += this.drawingOptionsHtml(layouts);
     overlay.innerHTML = html;
@@ -767,6 +812,29 @@ class ChartGridController {
     return `<div class="pointer-events-none absolute z-20 border-l border-foreground/40" style="left:${crosshair.x}px;top:0;height:100%"></div><div class="pointer-events-none absolute z-20 border-t border-foreground/40" style="top:${crosshair.y}px;left:0;width:100%"></div>
       ${pointLayer}
       <div data-crosshair-tooltip class="pointer-events-none absolute z-30 w-[260px] rounded-sm border border-border/70 bg-popover/80 px-2 py-1.5 text-xs text-popover-foreground shadow-sm backdrop-blur-sm" style="left:${crosshair.tooltipX}px;top:${crosshair.tooltipY}px"><div class="mb-1 font-medium">${escapeHtml(xAxisLabel)}: ${escapeHtml(crosshair.categoryLabel ?? this.options.formatXValue(crosshair.xValue))}</div>${crosshair.points.map((point) => `<div class="grid grid-cols-[auto_1fr] gap-x-2 py-0.5"><span class="mt-1 size-2 rounded-full" style="background:${point.color}"></span><div class="min-w-0"><div class="truncate text-muted-foreground">${escapeHtml(point.name)}</div><div class="tabular-nums">${escapeHtml(this.options.formatYValue(point.yValue))}</div>${tooltipTagsHtml(point.tags)}</div></div>`).join("")}</div>`;
+  }
+
+  latestValueTooltipHtml(layouts) {
+    const hovered = this.options.highlightSeriesOnLatestValueHover
+      ? this.hoveredLatestValue
+      : null;
+    if (!hovered) return "";
+    const layout = layouts.find((item) => item.chart.id === hovered.chartId);
+    if (!layout) return "";
+    const axes = layout.fullscreen
+      ? this.fullscreenAxisOverlays
+      : this.axisOverlays;
+    const latest = axes[hovered.chartId]?.latestValues?.find(
+      (item) => item.id === hovered.seriesId,
+    );
+    if (!latest) return "";
+    const padding = getPlotPadding(layout.chart, layout.descriptor);
+    const left = Math.max(
+      layout.rect.x + 8,
+      layout.rect.x + layout.rect.width - padding.right - 8,
+    );
+    const top = layout.plot.y + latest.top;
+    return `<div data-latest-value-tooltip class="pointer-events-none absolute z-40 max-w-64 -translate-x-full -translate-y-1/2 rounded-sm border border-border/70 bg-popover/90 px-2 py-1 text-xs text-popover-foreground shadow-sm backdrop-blur-sm" style="left:${left}px;top:${top}px"><div>${escapeHtml(hovered.seriesName)}</div>${tooltipTagsHtml(hovered.tags)}</div>`;
   }
 
   rectangleOverlayHtml() {
@@ -979,6 +1047,33 @@ class ChartGridController {
   }
 
   handlePointerMove(event) {
+    const latestLabel = event.target.closest?.("[data-latest-value-label]");
+    if (latestLabel && this.options.highlightSeriesOnLatestValueHover) {
+      const context = this.eventContext(event);
+      const series = context?.layout.chart.series.find(
+        (entry) => entry.id === latestLabel.dataset.seriesId,
+      );
+      const next = context ? {
+        chartId: context.layout.chart.id,
+        seriesId: latestLabel.dataset.seriesId,
+        seriesName: series?.name || latestLabel.dataset.seriesName || latestLabel.dataset.seriesId,
+        tags: series?.tags,
+      } : null;
+      if (
+        next &&
+        (this.hoveredLatestValue?.chartId !== next.chartId ||
+          this.hoveredLatestValue?.seriesId !== next.seriesId)
+      ) {
+        this.hoveredLatestValue = next;
+        this.crosshair = null;
+        this.requestRender();
+      }
+      return;
+    }
+    if (this.hoveredLatestValue) {
+      this.hoveredLatestValue = null;
+      this.requestRender();
+    }
     if (event.target.closest?.("button,input") && !this.drag && !this.drawingSession) return;
     const context = this.eventContext(event) || (this.activePointerContext && (this.drag || this.drawingSession)
       ? { ...this.activePointerContext, point: this.pointForEvent(event, this.activePointerContext.host) }
@@ -1229,8 +1324,9 @@ class ChartGridController {
   }
 
   clearCrosshair() {
-    if (!this.crosshair) return;
+    if (!this.crosshair && !this.hoveredLatestValue) return;
     this.crosshair = null;
+    this.hoveredLatestValue = null;
     this.requestRender();
   }
 
@@ -1327,6 +1423,7 @@ class ChartGridController {
 
   closeFullscreen() {
     if (!this.fullscreenChartId) return;
+    this.hoveredLatestValue = null;
     if (this.fullscreenOverlay) this.resizeObserver?.unobserve(this.fullscreenOverlay);
     this.fullscreenListeners?.forEach(([name, handler]) => this.fullscreenOverlay?.removeEventListener(name, handler));
     this.fullscreenListeners = null;
@@ -1337,6 +1434,7 @@ class ChartGridController {
     this.fullscreenNode = null;
     this.fullscreenOverlays = null;
     this.fullscreenLayouts = [];
+    this.fullscreenAxisOverlays = {};
     this.fullscreenChartId = null;
     this.requestRender();
   }

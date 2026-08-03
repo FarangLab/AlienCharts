@@ -294,6 +294,76 @@ test("solid, dashed, and dotted line series render together", async ({
   expect(errors).toEqual([]);
 });
 
+test("latest-value labels limit digits and highlight their series", async ({
+  page,
+}) => {
+  await page.goto("/examples/vanilla.html");
+  await page.evaluate(async () => {
+    const { createLineSeries } = await import("/src/vanilla/index.js");
+    const series = [
+      createLineSeries({
+        id: "precise-small",
+        name: "Precise small run",
+        color: "#38bdf8",
+        tags: [{ label: "Top performer", tone: "success" }, "Focused"],
+        x: [0, 1, 2],
+        y: [0.02, 0.015, 0.01234],
+      }),
+      createLineSeries({
+        id: "precise-large",
+        name: "Precise large run",
+        color: "#f97316",
+        lineStyle: "dotted",
+        x: [0, 1, 2],
+        y: [99, 100, 100.2],
+      }),
+    ];
+    window.alienchartsExample.controller.setOptions({
+      charts: [{ id: "latest-values", title: "Latest values", series }],
+      columns: 1,
+      latestValueLabelMaxDigits: 3,
+    });
+  });
+
+  const labels = page.locator("[data-latest-value-label]");
+  await expect(labels).toHaveCount(2);
+  await expect(labels.filter({ hasText: "0.01" })).toHaveCount(1);
+  await expect(labels.filter({ hasText: "100" })).toHaveCount(1);
+  const tickLabels = page.locator("[data-y-axis-tick]");
+  await expect(tickLabels).toHaveCount(5);
+  await expect.poll(async () => {
+    const values = await tickLabels.allTextContents();
+    return values.every(
+      (value) => (value.match(/\d/g) || []).length <= 3,
+    );
+  }).toBe(true);
+
+  await labels.filter({ hasText: "0.01" }).hover();
+  await expect(page.locator("[data-latest-value-tooltip]")).toHaveText(
+    /Precise small run/,
+  );
+  await expect(
+    page.locator("[data-latest-value-tooltip] [data-series-tag]"),
+  ).toHaveText(["Top performer", "Focused"]);
+  await expect.poll(() => page.evaluate(() =>
+    window.alienchartsExample.controller.hoveredLatestValue?.seriesId,
+  )).toBe("precise-small");
+
+  await page.locator("[data-chart-index]").hover({
+    position: { x: 180, y: 140 },
+  });
+  await expect(page.locator("[data-latest-value-tooltip]")).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.alienchartsExample.controller.setOptions({
+      highlightSeriesOnLatestValueHover: false,
+    });
+  });
+  await expect(labels.first()).toHaveClass(/pointer-events-none/);
+  await page.locator("[data-y-axis]").hover({ force: true });
+  await expect(page.locator("[data-latest-value-tooltip]")).toHaveCount(0);
+});
+
 test("zoomed drawings are clipped to their owning chart plot", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
