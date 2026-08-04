@@ -75,6 +75,21 @@ test("vanilla renders, updates, interacts, and cleans up", async ({ page }) => {
   await page.goto("/examples/vanilla.html");
   await expect(page.locator("[data-chart-index]")).toHaveCount(2);
   await expect(page.locator("canvas")).toHaveAttribute("width", /[1-9]/);
+  await page.evaluate(() => {
+    const firstCell = document.querySelector("[data-chart-index]");
+    firstCell.dataset.persistenceMarker = "preserved";
+    const { controller } = window.alienchartsExample;
+    controller.setCharts(
+      controller.options.charts.map((chart) => ({
+        ...chart,
+        series: [...chart.series],
+      })),
+    );
+  });
+  await expect(page.locator("[data-chart-index]").first()).toHaveAttribute(
+    "data-persistence-marker",
+    "preserved",
+  );
   await page.getByRole("button", { name: "Checkpoint" }).first().click();
   await expect.poll(() => page.evaluate(() => window.alienchartsExample.events.some(([name]) => name === "marker"))).toBeTruthy();
 

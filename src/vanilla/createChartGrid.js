@@ -399,15 +399,25 @@ class ChartGridController {
     const nextOptions = { ...this.options, ...next };
     if (!Array.isArray(nextOptions.charts)) throw new TypeError("charts must be an array");
     const nextDescriptors = resolveChartDescriptors(nextOptions.charts);
-    const descriptorLayoutChanged = nextOptions.charts.some((chart) => {
-      const previous = this.chartDescriptors.get(chart.id);
-      const current = nextDescriptors.get(chart.id);
-      return (
-        previous?.rendererType !== current?.rendererType ||
-        previous?.orientation !== current?.orientation ||
-        previous?.categorical !== current?.categorical
-      );
-    });
+    const chartStructureChanged =
+      previousCharts.length !== nextOptions.charts.length ||
+      nextOptions.charts.some((chart, index) => {
+        const previousChart = previousCharts[index];
+        if (
+          previousChart?.id !== chart.id ||
+          previousChart?.title !== chart.title ||
+          Boolean(previousChart?.pinned) !== Boolean(chart.pinned)
+        ) {
+          return true;
+        }
+        const previous = this.chartDescriptors.get(chart.id);
+        const current = nextDescriptors.get(chart.id);
+        return (
+          previous?.rendererType !== current?.rendererType ||
+          previous?.orientation !== current?.orientation ||
+          previous?.categorical !== current?.categorical
+        );
+      });
     this.options = nextOptions;
     this.chartDescriptors = nextDescriptors;
     if (hasOwn(next, "drawings")) this.drawings = Array.isArray(next.drawings) ? [...next.drawings] : [];
@@ -426,7 +436,7 @@ class ChartGridController {
     ) {
       this.hoveredLatestValue = null;
     }
-    if (previousCharts !== this.options.charts || descriptorLayoutChanged || hasOwn(next, "columns") || hasOwn(next, "backgroundColor") || hasOwn(next, "gridLines")) this.structureDirty = true;
+    if (chartStructureChanged || hasOwn(next, "columns") || hasOwn(next, "backgroundColor") || hasOwn(next, "gridLines")) this.structureDirty = true;
     this.initializeChartState();
     this.requestRender();
   }
