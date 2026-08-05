@@ -7,6 +7,7 @@ import {
   resolveChartDescriptor,
 } from "../src/core/chartModel.js";
 import {
+  applyRectangleZoom,
   getInitialView,
   getMinimumCategorySpan,
   getYRange,
@@ -69,6 +70,52 @@ test("coordinate transforms preserve semantic coordinates in both orientations",
     { x: 10, y: 20 },
     { x: 30, y: 50 },
   )).toBe(-2);
+});
+
+test("rectangle zoom makes the selected domain fill the plot", () => {
+  const chart = {
+    id: "rectangle-zoom",
+    series: [createLineSeries({
+      id: "line",
+      x: [0, 25, 50, 75, 100],
+      y: [0, 25, 50, 75, 100],
+    })],
+  };
+
+  for (const [orientation, expected] of [
+    ["vertical", { xMin: 20, xMax: 25, minY: 50, maxY: 75 }],
+    ["horizontal", { xMin: 20, xMax: 70, minY: 45, maxY: 47.5 }],
+  ]) {
+    const viewStates = new Map([[chart.id, { xMin: 0, xMax: 100 }]]);
+    const yBaseRanges = new Map([[chart.id, { minY: 0, maxY: 100 }]]);
+    const yScales = new Map([[chart.id, 0.5]]);
+    const yOffsets = new Map([[chart.id, 10]]);
+    const manualScales = new Set();
+
+    expect(applyRectangleZoom({
+      chart,
+      descriptor: { ...resolveChartDescriptor(chart), orientation },
+      plot,
+      start: { x: 50, y: 40 },
+      end: { x: 60, y: 90 },
+      viewStateRef: { current: viewStates },
+      yBaseRangeRef: { current: yBaseRanges },
+      yScaleRef: { current: yScales },
+      yCenterOffsetRef: { current: yOffsets },
+      yManualScaleRef: { current: manualScales },
+    })).toBe(true);
+    expect(viewStates.get(chart.id)).toEqual({
+      xMin: expected.xMin,
+      xMax: expected.xMax,
+    });
+    expect(yBaseRanges.get(chart.id)).toEqual({
+      minY: expected.minY,
+      maxY: expected.maxY,
+    });
+    expect(yScales.get(chart.id)).toBe(1);
+    expect(yOffsets.get(chart.id)).toBe(0);
+    expect(manualScales.has(chart.id)).toBe(true);
+  }
 });
 
 test("chart descriptors validate types and expose feature capabilities", () => {

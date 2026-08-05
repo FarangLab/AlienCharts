@@ -380,10 +380,8 @@ const applyRectangleZoom = ({
     plot,
   });
   const selected = transform.dataBoundsForRect(rect);
-  if (
-    selected.categoryMax - selected.categoryMin <
-      getMinimumCategorySpan(chart)
-  ) {
+  const selectedCategorySpan = selected.categoryMax - selected.categoryMin;
+  if (!Number.isFinite(selectedCategorySpan) || selectedCategorySpan <= 0) {
     return false;
   }
   const selectedSpan = selected.valueMax - selected.valueMin;
@@ -393,27 +391,16 @@ const applyRectangleZoom = ({
     xMin: selected.categoryMin,
     xMax: selected.categoryMax,
   });
-  const baseYRange = getYRange(
-    chart,
-    selected.categoryMin,
-    selected.categoryMax,
-    getCategoryPixelLength(chart, plot, descriptor),
-    descriptor,
-  );
-  const baseSpan = baseYRange.maxY - baseYRange.minY;
-  if (Number.isFinite(baseSpan) && baseSpan > 0) {
-    const selectedCenter = (selected.valueMin + selected.valueMax) / 2;
-    const baseCenter = (baseYRange.minY + baseYRange.maxY) / 2;
-    yScaleRef.current.set(
-      chart.id,
-      Math.min(
-        Y_SCALE_MAX,
-        Math.max(Y_SCALE_MIN, selectedSpan / baseSpan),
-      ),
-    );
-    yCenterOffsetRef.current.set(chart.id, selectedCenter - baseCenter);
-    yManualScaleRef.current.add(chart.id);
-  }
+  // The selected values are already expressed in the currently rendered
+  // domain. Store that domain directly so a previous manual Y range cannot
+  // distort the rectangle when its scale and offset are applied again.
+  yBaseRangeRef.current.set(chart.id, {
+    minY: selected.valueMin,
+    maxY: selected.valueMax,
+  });
+  yScaleRef.current.set(chart.id, 1);
+  yCenterOffsetRef.current.set(chart.id, 0);
+  yManualScaleRef?.current.add(chart.id);
   return true;
 };
 
