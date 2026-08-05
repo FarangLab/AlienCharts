@@ -1,6 +1,6 @@
 {
   "name": "aliencharts",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "description": "WebGL chart renderer for multi-metric dashboards, built for ease of use and high performance.",
   "type": "module",
   "license": "MIT",
