@@ -838,13 +838,9 @@ class ChartGridController {
       (item) => item.id === hovered.seriesId,
     );
     if (!latest) return "";
-    const padding = getPlotPadding(layout.chart, layout.descriptor);
-    const left = Math.max(
-      layout.rect.x + 8,
-      layout.rect.x + layout.rect.width - padding.right - 8,
-    );
-    const top = layout.plot.y + latest.top;
-    return `<div data-latest-value-tooltip class="pointer-events-none absolute z-40 max-w-64 -translate-x-full -translate-y-1/2 rounded-sm border border-border/70 bg-popover/90 px-2 py-1 text-xs text-popover-foreground shadow-sm backdrop-blur-sm" style="left:${left}px;top:${top}px"><div>${escapeHtml(hovered.seriesName)}</div>${tooltipTagsHtml(hovered.tags)}</div>`;
+    const right = layout.plot.x + layout.plot.width - 8;
+    const top = layout.rect.y + 8;
+    return `<div data-latest-value-tooltip class="pointer-events-none absolute z-40 max-w-64 -translate-x-full rounded-sm border border-border/70 bg-popover/90 px-2 py-1 text-xs text-popover-foreground shadow-sm backdrop-blur-sm" style="left:${right}px;top:${top}px"><div>${escapeHtml(hovered.seriesName)}</div>${tooltipTagsHtml(hovered.tags)}</div>`;
   }
 
   rectangleOverlayHtml() {

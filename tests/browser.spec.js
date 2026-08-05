@@ -360,6 +360,19 @@ test("latest-value labels limit digits and highlight their series", async ({
   await expect(
     page.locator("[data-latest-value-tooltip] [data-series-tag]"),
   ).toHaveText(["Top performer", "Focused"]);
+  await expect.poll(async () => {
+    const plotBox = await page.locator("[data-grid-lines]").boundingBox();
+    const chartBox = await page.locator("[data-chart-index]").boundingBox();
+    const tooltipBox = await page
+      .locator("[data-latest-value-tooltip]")
+      .boundingBox();
+    return {
+      rightOffset: Math.round(
+        plotBox.x + plotBox.width - (tooltipBox.x + tooltipBox.width),
+      ),
+      topOffset: Math.round(tooltipBox.y - chartBox.y),
+    };
+  }).toEqual({ rightOffset: 8, topOffset: 8 });
   await expect.poll(() => page.evaluate(() =>
     window.alienchartsExample.controller.hoveredLatestValue?.seriesId,
   )).toBe("precise-small");
