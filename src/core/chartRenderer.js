@@ -584,7 +584,7 @@ const drawChartLayouts = ({
   getAppendAnimatedPoint,
   movingAverageByChart,
   seriesOrderByChart,
-  highlightedSeriesByChart,
+  highlightedSeriesIdsByChart,
   viewportOffsetX = 0,
   viewportOffsetY = 0,
 }) => {
@@ -657,7 +657,7 @@ const drawChartLayouts = ({
       plot: renderPlot,
       scaledPlot,
       seriesOrderByChart,
-      highlightedSeriesId: highlightedSeriesByChart?.[chart.id],
+      highlightedSeriesIds: highlightedSeriesIdsByChart?.[chart.id],
       state,
       yRange,
     });

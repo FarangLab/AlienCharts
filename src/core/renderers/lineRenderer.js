@@ -401,7 +401,7 @@ export const createLineRenderer = (gl) => {
       descriptor,
       dpr,
       getAppendAnimatedPoint,
-      highlightedSeriesId,
+      highlightedSeriesIds,
       movingAverage,
       now,
       pixelHeight,
@@ -440,17 +440,25 @@ export const createLineRenderer = (gl) => {
         gl.enableVertexAttribArray(locations.aXy);
       }
 
+      const highlightedIdList = Array.isArray(highlightedSeriesIds)
+        ? highlightedSeriesIds
+        : [];
+      const highlightedIds = new Set(highlightedIdList);
+      const hasHighlightedSeries = highlightedIds.size > 0;
+      const isHighlightedSeries = (series) =>
+        highlightedIds.has(series.id) ||
+        highlightedIdList.some((id) =>
+          series.id.startsWith(`${id}::ma:`),
+        );
       const opacityForSeries = (series) =>
-        highlightedSeriesId && series.id !== highlightedSeriesId ? 0.2 : 1;
+        hasHighlightedSeries && !isHighlightedSeries(series) ? 0.2 : 1;
       const focusLast = (series) => {
         const ordered = [...series];
-        if (!highlightedSeriesId) return ordered;
-        const index = ordered.findIndex(
-          (entry) => entry.id === highlightedSeriesId,
-        );
-        if (index < 0) return ordered;
-        ordered.push(...ordered.splice(index, 1));
-        return ordered;
+        if (!hasHighlightedSeries) return ordered;
+        return [
+          ...ordered.filter((entry) => !isHighlightedSeries(entry)),
+          ...ordered.filter(isHighlightedSeries),
+        ];
       };
 
       const seriesEndpoints = new Map();
@@ -728,7 +736,7 @@ export const createLineRenderer = (gl) => {
           entry.vertices.set(vertices, 0);
           const [r, g, b] = hexToRgb(series.color);
           gl.uniform3f(locations.uColor, r, g, b);
-          gl.uniform1f(locations.uOpacity, highlightedSeriesId ? 0.2 : 1);
+          gl.uniform1f(locations.uOpacity, opacityForSeries(series));
           gl.bindBuffer(gl.ARRAY_BUFFER, entry.buffer);
           gl.vertexAttribPointer(locations.aXy, 2, gl.FLOAT, false, 0, 0);
           gl.bufferSubData(

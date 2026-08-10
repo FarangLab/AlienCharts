@@ -56,6 +56,7 @@ const DEFAULT_OPTIONS = Object.freeze({
   showLatestValueLine: true,
   latestValueLabelMaxDigits: null,
   highlightSeriesOnLatestValueHover: true,
+  highlightedSeriesIdsByChart: EMPTY_OBJECT,
   showTooltips: true,
   followLatest: false,
   followVisibleLatest: true,
@@ -625,10 +626,15 @@ class ChartGridController {
       getAppendAnimatedPoint: (payload) => this.animator.getPoint(payload),
       movingAverageByChart: this.movingAverageByChart,
       seriesOrderByChart: this.options.seriesOrderByChart,
-      highlightedSeriesByChart:
+      highlightedSeriesIdsByChart:
         this.options.highlightSeriesOnLatestValueHover && this.hoveredLatestValue
-        ? { [this.hoveredLatestValue.chartId]: this.hoveredLatestValue.seriesId }
-        : EMPTY_OBJECT,
+        ? {
+            ...(this.options.highlightedSeriesIdsByChart || EMPTY_OBJECT),
+            [this.hoveredLatestValue.chartId]: [
+              this.hoveredLatestValue.seriesId,
+            ],
+          }
+        : this.options.highlightedSeriesIdsByChart || EMPTY_OBJECT,
       viewportOffsetX,
       viewportOffsetY,
     });

@@ -185,6 +185,8 @@ export interface ChartGridOptions {
   latestValueLabelMaxDigits?: number | null;
   /** Highlight a series when its latest-value label is hovered. */
   highlightSeriesOnLatestValueHover?: boolean;
+  /** Series IDs to highlight in each chart while fading the other lines. */
+  highlightedSeriesIdsByChart?: Record<string, string[]>;
   showTooltips?: boolean;
   followLatest?: boolean;
   followVisibleLatest?: boolean;
