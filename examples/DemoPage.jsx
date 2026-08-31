@@ -45,6 +45,10 @@ function DemoPage({
   const [seriesPerChart, setSeriesPerChart] = useState(initialSeriesPerChart);
   const [columns, setColumns] = useState(initialColumns);
   const [liveAppend, setLiveAppend] = useState(initialLiveAppend);
+  const [gridLines, setGridLines] = useState(false);
+  const [antialiasLines, setAntialiasLines] = useState(false);
+  const [showTooltips, setShowTooltips] = useState(true);
+  const [showLatestValueLine, setShowLatestValueLine] = useState(true);
   const [mockRevision, setMockRevision] = useState(0);
   const [dataRevision, setDataRevision] = useState(0);
   const [appendedPoints, setAppendedPoints] = useState(0);
@@ -249,8 +253,44 @@ function DemoPage({
           />
         </label>
         <label className="flex items-center gap-2 text-muted-foreground">
-          <Switch checked={liveAppend} onCheckedChange={setLiveAppend} />
+          <Switch
+            aria-label="Toggle live append"
+            checked={liveAppend}
+            onCheckedChange={setLiveAppend}
+          />
           Live append
+        </label>
+        <label className="flex items-center gap-2 text-muted-foreground">
+          <Switch
+            aria-label="Toggle grid lines"
+            checked={gridLines}
+            onCheckedChange={setGridLines}
+          />
+          Grid lines
+        </label>
+        <label className="flex items-center gap-2 text-muted-foreground">
+          <Switch
+            aria-label="Toggle antialiasing"
+            checked={antialiasLines}
+            onCheckedChange={setAntialiasLines}
+          />
+          Antialiasing
+        </label>
+        <label className="flex items-center gap-2 text-muted-foreground">
+          <Switch
+            aria-label="Toggle tooltips"
+            checked={showTooltips}
+            onCheckedChange={setShowTooltips}
+          />
+          Tooltips
+        </label>
+        <label className="flex items-center gap-2 text-muted-foreground">
+          <Switch
+            aria-label="Toggle latest-value line"
+            checked={showLatestValueLine}
+            onCheckedChange={setShowLatestValueLine}
+          />
+          Latest-value line
         </label>
         <Button size="sm" variant="outline" onClick={regenerate}>
           Regenerate
@@ -275,16 +315,19 @@ function DemoPage({
       <div className="min-h-0 flex-1">
         <ChartGrid
           ref={chartGridRef}
-          // antialiasLines
           activeDrawingTool={activeDrawingTool}
+          antialiasLines={antialiasLines}
           backgroundColor={theme === "dark" ? "#101935" : "#f5f9ff"}
           charts={charts}
           columns={columns}
           dataRevision={dataRevision}
           drawings={drawings}
+          gridLines={gridLines}
           initialVisiblePoints={250000}
           movingAverageByChart={movingAverageByChart}
           selectedDrawingId={selectedDrawingId}
+          showLatestValueLine={showLatestValueLine}
+          showTooltips={showTooltips}
           createDrawingId={createDrawingId}
           onActiveDrawingToolChange={setActiveDrawingTool}
           onDrawingsChange={setDrawings}

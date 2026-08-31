@@ -51,6 +51,32 @@ test("GitHub Pages demo renders and appends live data", async ({ page }) => {
     page.locator("[data-demo-status]").innerText(),
   ).toContain("+250 live");
 
+  const gridLines = page.getByRole("switch", { name: "Toggle grid lines" });
+  const antialiasing = page.getByRole("switch", { name: "Toggle antialiasing" });
+  const tooltips = page.getByRole("switch", { name: "Toggle tooltips" });
+  const latestValueLine = page.getByRole("switch", {
+    name: "Toggle latest-value line",
+  });
+  await expect(gridLines).not.toBeChecked();
+  await expect(antialiasing).not.toBeChecked();
+  await expect(tooltips).toBeChecked();
+  await expect(latestValueLine).toBeChecked();
+
+  await gridLines.click();
+  await antialiasing.click();
+  await expect(gridLines).toBeChecked();
+  await expect(antialiasing).toBeChecked();
+  await expect(page.locator("[data-grid-lines]").first()).toBeVisible();
+
+  await tooltips.click();
+  await page.locator("[data-chart-index]").first().hover({
+    position: { x: 150, y: 120 },
+  });
+  await expect(page.locator("[data-crosshair-tooltip]")).toHaveCount(0);
+
+  await latestValueLine.click();
+  await expect(page.locator("[data-latest-lines] > *")).toHaveCount(0);
+
   await page.getByRole("button", { name: "Light theme" }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 

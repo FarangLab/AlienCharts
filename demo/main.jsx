@@ -19,14 +19,14 @@ const DemoInput = ({ className = "", ...props }) => (
   <input className={`demo-input ${className}`} {...props} />
 );
 
-const DemoSwitch = ({ checked, onCheckedChange }) => (
+const DemoSwitch = ({ checked, onCheckedChange, ...props }) => (
   <button
     aria-checked={checked}
-    aria-label="Toggle live append"
     className="demo-switch"
     onClick={() => onCheckedChange(!checked)}
     role="switch"
     type="button"
+    {...props}
   >
     <span />
   </button>
