@@ -4,6 +4,7 @@ import {
   createBarSeries,
   createChartGrid,
   createLineSeries,
+  createScatterSeries,
 } from "../src/vanilla/index.js";
 
 const x = Array.from({ length: 80 }, (_, index) => index);
@@ -41,14 +42,34 @@ const makeAreaChart = (id, color, offset) => ({
     y: x.map((value) => offset + Math.cos(value / 10) * 8),
   })],
 });
+const makeScatterChart = (id, color, offset) => ({
+  id,
+  title: id,
+  series: [createScatterSeries({
+    id: `${id}-series`,
+    name: `${id} series`,
+    color,
+    pointOpacity: 0.95,
+    pointSize: 10,
+    pointStrokeWidth: 1.4,
+    x,
+    y: x.map((value) => {
+      const noise = Math.sin((value + 1) * 12.9898 + offset) * 43758.5453;
+      return offset - 6 + Math.log1p(value) * 3.5 +
+        (noise - Math.floor(noise) - 0.5) * 14;
+    }),
+  })],
+});
 
 const charts = [
   makeLineChart("line-first", "#38bdf8", 20),
   makeBarChart("bar-second", "#22c55e"),
   makeAreaChart("area-third", "#f59e0b", 5),
-  makeLineChart("line-fourth", "#ef4444", 35),
-  makeBarChart("bar-fifth", "#a855f7", "horizontal"),
-  makeAreaChart("area-sixth", "#14b8a6", -2),
+  makeScatterChart("scatter-fourth", "#a855f7", 12),
+  makeLineChart("line-fifth", "#ef4444", 35),
+  makeBarChart("bar-sixth", "#64748b", "horizontal"),
+  makeAreaChart("area-seventh", "#14b8a6", -2),
+  makeScatterChart("scatter-eighth", "#ec4899", 24),
 ];
 const controller = createChartGrid(document.querySelector("#app"), {
   antialiasLines: true,

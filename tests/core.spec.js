@@ -17,6 +17,7 @@ import {
   createAreaSeries,
   createBarSeries,
   createLineSeries,
+  createScatterSeries,
   createSeries,
 } from "../src/core/lodSeries.js";
 
@@ -154,6 +155,11 @@ test("chart descriptors validate types and expose feature capabilities", () => {
     x: [0, 1],
     y: [1, 2],
   });
+  const scatter = createScatterSeries({
+    id: "scatter",
+    x: [0, 1, 1, 2],
+    y: [1, 3, 2, 4],
+  });
   const lineDescriptor = resolveChartDescriptor({
     id: "line-chart",
     series: [line],
@@ -220,9 +226,75 @@ test("chart descriptors validate types and expose feature capabilities", () => {
       fillOpacity,
     })).toThrow("fillOpacity must be a finite number between 0 and 1");
   }
+  const scatterDescriptor = resolveChartDescriptor({
+    id: "scatter-chart",
+    series: [scatter],
+  });
+  expect(scatterDescriptor).toMatchObject({
+    type: "scatter",
+    orientation: "vertical",
+    rangeIncludesZero: false,
+    capabilities: {
+      appendAnimation: true,
+      drawings: true,
+      latestValue: true,
+      markers: true,
+      movingAverage: true,
+    },
+  });
+  expect(scatter.pointSize).toBe(5);
+  expect(scatter.pointOpacity).toBe(0.8);
+  expect(scatter.pointStrokeColor).toBe("#111827");
+  expect(scatter.pointStrokeWidth).toBe(1.25);
+  const styledScatter = createScatterSeries({
+    id: "styled-scatter",
+    pointSize: 9,
+    pointOpacity: 0.45,
+    pointStrokeColor: "#000000",
+    pointStrokeWidth: 2,
+  });
+  expect(styledScatter.pointSize).toBe(9);
+  expect(styledScatter.pointOpacity).toBe(0.45);
+  expect(styledScatter.pointStrokeColor).toBe("#000000");
+  expect(styledScatter.pointStrokeWidth).toBe(2);
+  for (const pointSize of [0, -1, Infinity, NaN]) {
+    expect(() => createScatterSeries({
+      id: "invalid-scatter-size",
+      pointSize,
+    })).toThrow("pointSize must be a finite number greater than 0");
+  }
+  for (const pointOpacity of [-0.1, 1.1, Infinity, NaN]) {
+    expect(() => createScatterSeries({
+      id: "invalid-scatter-opacity",
+      pointOpacity,
+    })).toThrow("pointOpacity must be a finite number between 0 and 1");
+  }
+  for (const pointStrokeWidth of [-0.1, Infinity, NaN]) {
+    expect(() => createScatterSeries({
+      id: "invalid-scatter-stroke",
+      pointStrokeWidth,
+    })).toThrow(
+      "pointStrokeWidth must be a finite number greater than or equal to 0",
+    );
+  }
+  expect(() => createScatterSeries({
+    id: "unsorted-scatter",
+    x: [0, 2, 1],
+    y: [1, 2, 3],
+  })).toThrow("x values must be finite and in nondecreasing order");
+  expect(() => createScatterSeries({
+    id: "non-finite-scatter",
+    x: [0, NaN],
+    y: [1, 2],
+  })).toThrow("x values must be finite and in nondecreasing order");
+  scatter.append([2, 3], [5, 6]);
+  expect(scatter.length).toBe(6);
+  expect(() => scatter.append([2.5], [7])).toThrow(
+    "x values must be finite and in nondecreasing order",
+  );
   expect(getSeriesType({ id: "legacy" })).toBe("line");
-  expect(() => getSeriesType({ type: "scatter" })).toThrow(
-    'Unknown AlienCharts series type: "scatter"',
+  expect(() => getSeriesType({ type: "heatmap" })).toThrow(
+    'Unknown AlienCharts series type: "heatmap"',
   );
   expect(() => resolveChartDescriptor({
     id: "mixed",
@@ -232,6 +304,10 @@ test("chart descriptors validate types and expose feature capabilities", () => {
     id: "mixed-area",
     series: [line, area],
   })).toThrow("cannot mix line and area series");
+  expect(() => resolveChartDescriptor({
+    id: "mixed-scatter",
+    series: [line, scatter],
+  })).toThrow("cannot mix line and scatter series");
 });
 
 test("chart categories support indexed and explicitly positioned labels", () => {
@@ -264,7 +340,7 @@ test("chart categories support indexed and explicitly positioned labels", () => 
   })).toThrow("duplicate category value 1");
 });
 
-test("line, area, and bar range policies remain distinct", () => {
+test("line, scatter, area, and bar range policies remain distinct", () => {
   const positiveLine = createLineSeries({
     id: "line",
     x: [0, 1],
@@ -280,10 +356,17 @@ test("line, area, and bar range policies remain distinct", () => {
     x: [0, 1],
     y: [10, 20],
   });
+  const positiveScatter = createScatterSeries({
+    id: "scatter",
+    x: [0, 1],
+    y: [10, 20],
+  });
   const lineChart = { id: "line", series: [positiveLine] };
   const barChart = { id: "bar", series: [positiveBar] };
   const areaChart = { id: "area", series: [positiveArea] };
+  const scatterChart = { id: "scatter", series: [positiveScatter] };
   expect(getYRange(lineChart, 0, 1, 100).minY).toBeGreaterThan(0);
+  expect(getYRange(scatterChart, 0, 1, 100).minY).toBeGreaterThan(0);
   expect(getYRange(areaChart, 0, 1, 100).minY).toBe(0);
   expect(getYRange(barChart, 0, 1, 100).minY).toBe(0);
 

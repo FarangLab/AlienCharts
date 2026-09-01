@@ -15,6 +15,7 @@ const BAR_CAPABILITIES = Object.freeze({
 });
 
 const AREA_CAPABILITIES = LINE_CAPABILITIES;
+const SCATTER_CAPABILITIES = LINE_CAPABILITIES;
 
 const CHART_DEFINITIONS = Object.freeze({
   area: Object.freeze({
@@ -26,6 +27,13 @@ const CHART_DEFINITIONS = Object.freeze({
   }),
   line: Object.freeze({
     capabilities: LINE_CAPABILITIES,
+    defaultOrientation: "vertical",
+    orientationFromSeries: false,
+    orientations: Object.freeze(["vertical"]),
+    rangeIncludesZero: false,
+  }),
+  scatter: Object.freeze({
+    capabilities: SCATTER_CAPABILITIES,
     defaultOrientation: "vertical",
     orientationFromSeries: false,
     orientations: Object.freeze(["vertical"]),

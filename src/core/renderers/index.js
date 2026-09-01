@@ -1,11 +1,13 @@
 import { createAreaRenderer } from "./areaRenderer.js";
 import { createBarRenderer } from "./barRenderer.js";
 import { createLineRenderer } from "./lineRenderer.js";
+import { createScatterRenderer } from "./scatterRenderer.js";
 
 const RENDERER_FACTORIES = Object.freeze({
   area: createAreaRenderer,
   bar: createBarRenderer,
   line: createLineRenderer,
+  scatter: createScatterRenderer,
 });
 
 export const createRendererRegistry = (gl) => {

@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChartGrid, createAreaSeries } from "../src/react/index.js";
+import {
+  ChartGrid,
+  createAreaSeries,
+  createScatterSeries,
+} from "../src/react/index.js";
 import { createMockCharts } from "../src/core/mockData.js";
 
 const getCurrentTheme = () =>
@@ -7,6 +11,32 @@ const getCurrentTheme = () =>
   document.documentElement.classList.contains("dark")
     ? "dark"
     : "light";
+
+const fractionalPart = (value) => value - Math.floor(value);
+
+const getScatterValue = (index, baseline, seed) => {
+  const noiseA = fractionalPart(
+    Math.sin((index + 1) * 12.9898 + seed * 0.731) * 43758.5453,
+  );
+  const noiseB = fractionalPart(
+    Math.sin((index + 1) * 78.233 + seed * 1.137) * 24634.6345,
+  );
+  const trend = Math.log1p(index) * 4.2;
+  const outlier = noiseB > 0.94 ? (noiseB - 0.94) * 100 : 0;
+  return baseline - 10 + trend + (noiseA - 0.5) * 15 + outlier;
+};
+
+const sampleScatterX = (series, maximumPoints = 180) => {
+  const pointCount = Math.min(maximumPoints, series.length);
+  if (!pointCount) return new Float64Array(0);
+  if (pointCount === 1) return new Float64Array([series.rawX[0]]);
+  return Float64Array.from({ length: pointCount }, (_, index) => {
+    const sourceIndex = Math.round(
+      (index / (pointCount - 1)) * (series.length - 1),
+    );
+    return series.rawX[sourceIndex];
+  });
+};
 
 const appendPoints = (charts, pointsPerSeries) => {
   charts.forEach((chart) => {
@@ -19,10 +49,18 @@ const appendPoints = (charts, pointsPerSeries) => {
       for (let i = 0; i < pointsPerSeries; i += 1) {
         const nextIndex = length + i;
         x[i] = lastX + i + 1;
-        value +=
-          Math.sin(nextIndex * 0.004 + seriesIndex) * 0.04 +
-          Math.cos(nextIndex * 0.021) * 0.015;
-        y[i] = value;
+        if (series.type === "scatter") {
+          y[i] = getScatterValue(
+            nextIndex,
+            series.__demoScatterBaseline ?? value,
+            series.__demoScatterSeed ?? seriesIndex,
+          );
+        } else {
+          value +=
+            Math.sin(nextIndex * 0.004 + seriesIndex) * 0.04 +
+            Math.cos(nextIndex * 0.021) * 0.015;
+          y[i] = value;
+        }
       }
       series.append(x, y);
     });
@@ -33,21 +71,48 @@ const createDemoCharts = (options, chartType) => {
   const charts = createMockCharts(options);
   if (chartType === "line") return charts;
   return charts.map((chart, chartIndex) => {
-    const useArea = chartType === "area" || chartIndex % 2 === 1;
-    if (!useArea) return chart;
+    const resolvedType = chartType === "mixed"
+      ? ["line", "area", "scatter"][chartIndex % 3]
+      : chartType;
+    if (resolvedType === "line") return chart;
     return {
       ...chart,
       series: chart.series.map((series, seriesIndex) =>
-        createAreaSeries({
-          id: series.id,
-          name: series.name,
-          color: series.color,
-          tags: series.tags,
-          maxLevels: series.maxLevels,
-          fillOpacity: Math.max(0.12, 0.3 - seriesIndex * 0.04),
-          x: series.rawX.subarray(0, series.length),
-          y: series.rawY.subarray(0, series.length),
-        })),
+        resolvedType === "area"
+          ? createAreaSeries({
+              id: series.id,
+              name: series.name,
+              color: series.color,
+              tags: series.tags,
+              maxLevels: series.maxLevels,
+              fillOpacity: Math.max(0.12, 0.3 - seriesIndex * 0.04),
+              x: series.rawX.subarray(0, series.length),
+              y: series.rawY.subarray(0, series.length),
+            })
+          : (() => {
+              const baseline = series.rawY[0] ?? 0;
+              const seed = chartIndex * 101 + seriesIndex * 17;
+              const scatterX = sampleScatterX(series);
+              const scatter = createScatterSeries({
+                id: series.id,
+                name: series.name,
+                color: series.color,
+                tags: series.tags,
+                maxLevels: series.maxLevels,
+                pointOpacity: Math.max(0.8, 0.95 - seriesIndex * 0.05),
+                pointSize: Math.max(7, 10 - seriesIndex),
+                pointStrokeColor: "#111827",
+                pointStrokeWidth: 1.4,
+                x: scatterX,
+                y: Float32Array.from(
+                  { length: scatterX.length },
+                  (_, index) => getScatterValue(index, baseline, seed),
+                ),
+              });
+              scatter.__demoScatterBaseline = baseline;
+              scatter.__demoScatterSeed = seed;
+              return scatter;
+            })()),
     };
   });
 };
@@ -273,9 +338,10 @@ function DemoPage({
             value={chartType}
             onChange={(event) => setChartType(event.target.value)}
           >
-            <option value="mixed">Line + area grid</option>
+            <option value="mixed">Line + area + scatter grid</option>
             <option value="line">Line</option>
             <option value="area">Area</option>
+            <option value="scatter">Scatter</option>
           </select>
         </label>
         <label className="flex items-center gap-1.5 text-muted-foreground">

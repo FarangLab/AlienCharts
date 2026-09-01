@@ -16,7 +16,7 @@ By rendering every series with WebGL, AlienCharts keeps dense chart grids smooth
 
 [Open the live interactive demo](https://faranglab.github.io/AlienCharts/)
 
-> **Note:** AlienCharts currently supports **line charts**, **bar charts** and **area charts**. Other chart types may be added in the future.
+> **Note:** AlienCharts currently supports **line charts**, **bar charts**, **area charts** and **scatter charts**. Other chart types may be added in the future.
 
 ![AlienCharts chart grid example](./assets/chartgrid.png)
 
@@ -200,6 +200,25 @@ const utilization = createAreaSeries({
 
 `fillOpacity` defaults to `0.25` and accepts values from `0` through `1`.
 
+### Scatter series
+
+Use `createScatterSeries()` for GPU-rendered circular points.
+
+```js
+import { createScatterSeries } from "aliencharts";
+
+const samples = createScatterSeries({
+  id: "samples",
+  color: "#a855f7",
+  pointSize: 7,
+  pointOpacity: 0.65,
+  pointStrokeColor: "#111827",
+  pointStrokeWidth: 1.5,
+  x: [0, 1, 1, 2, 3],
+  y: [4, 7, 5, 9, 6],
+});
+```
+
 ### Bar series
 
 Use `createBarSeries()` for grouped GPU-rendered bars. The data meaning is the
@@ -259,25 +278,25 @@ For sparse or non-indexed numeric X values, use
 
 | Option | Default | Chart types | Description |
 | --- | --- | --- | --- |
-| `charts` | required | Line, Bar | Chart objects to render. |
-| `columns` | `2` | Line, Bar | Responsive grid column count. |
-| `initialVisiblePoints` | all | Line, Bar | Initial X window size. |
-| `backgroundColor` | `#f5f9ff` | Line, Bar | Chart background. |
-| `antialiasLines` | `false` | Line | GPU-expanded antialiased lines. |
-| `gridLines` | `false` | Line, Bar | Boolean or `{ xSpacing, ySpacing }`. |
-| `showToolbar` | `true` | Line, Bar | Focused-chart toolbar. |
-| `showLatestValueLine` | `true` | Line | Latest value connector and label. |
-| `latestValueLabelMaxDigits` | `null` | Line | Maximum numeric digits in Y-axis tick and latest-value labels. |
-| `highlightSeriesOnLatestValueHover` | `true` | Line | Hover a latest-value label to fade other lines and show the series name. |
-| `highlightedSeriesIdsByChart` | `{}` | Line | Controlled series IDs to highlight per chart while fading other lines. |
-| `showTooltips` | `true` | Line, Bar | Crosshair and nearest-value tooltip. |
-| `xAxisLabel` | `STEP` | Line, Bar | Default tooltip label for the category/X value. |
-| `followLatest` | `false` | Line, Bar | Always follow appended values. |
-| `followVisibleLatest` | `true` | Line, Bar | Follow appends when the latest point was visible. |
-| `drawings` | `[]` | Line | Initial or replacement drawing state. |
-| `movingAverageByChart` | `{}` | Line | Moving-average state keyed by chart id. |
-| `topMarkers` | `[]` | Line | Clickable markers positioned by `x` or `step`. |
-| `disableDrawings` | `false` | Line | Disable drawing and moving-average controls. |
+| `charts` | required | All | Chart objects to render. |
+| `columns` | `2` | All | Responsive grid column count. |
+| `initialVisiblePoints` | all | All | Initial X window size. |
+| `backgroundColor` | `#f5f9ff` | All | Chart background. |
+| `antialiasLines` | `false` | Line, Area | GPU-expanded antialiased lines. |
+| `gridLines` | `false` | All | Boolean or `{ xSpacing, ySpacing }`. |
+| `showToolbar` | `true` | All | Focused-chart toolbar. |
+| `showLatestValueLine` | `true` | Line, Area, Scatter | Latest value connector and label. |
+| `latestValueLabelMaxDigits` | `null` | Line, Area, Scatter | Maximum numeric digits in Y-axis tick and latest-value labels. |
+| `highlightSeriesOnLatestValueHover` | `true` | Line, Area, Scatter | Hover a latest-value label to fade other series and show its name. |
+| `highlightedSeriesIdsByChart` | `{}` | Line, Area, Scatter | Controlled series IDs to highlight per chart while fading others. |
+| `showTooltips` | `true` | All | Crosshair and nearest-value tooltip. |
+| `xAxisLabel` | `STEP` | All | Default tooltip label for the category/X value. |
+| `followLatest` | `false` | All | Always follow appended values. |
+| `followVisibleLatest` | `true` | All | Follow appends when the latest point was visible. |
+| `drawings` | `[]` | Line, Area, Scatter | Initial or replacement drawing state. |
+| `movingAverageByChart` | `{}` | Line, Area, Scatter | Moving-average state keyed by chart id. |
+| `topMarkers` | `[]` | Line, Area, Scatter | Clickable markers positioned by `x` or `step`. |
+| `disableDrawings` | `false` | Line, Area, Scatter | Disable drawing and moving-average controls. |
 
 ### Drawings and callbacks
 

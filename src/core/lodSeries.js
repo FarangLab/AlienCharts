@@ -268,6 +268,74 @@ export class AreaSeries extends LodSeries {
   }
 }
 
+const validateScatterX = (xValues, length, previousX = -Infinity) => {
+  let lastX = previousX;
+  for (let index = 0; index < length; index += 1) {
+    const x = Number(xValues[index]);
+    if (!Number.isFinite(x) || x < lastX) {
+      throw new TypeError(
+        "ScatterSeries x values must be finite and in nondecreasing order",
+      );
+    }
+    lastX = x;
+  }
+};
+
+export class ScatterSeries extends LodSeries {
+  constructor({
+    pointSize = 5,
+    pointOpacity = 0.8,
+    pointStrokeColor = "#111827",
+    pointStrokeWidth = 1.25,
+    ...options
+  }) {
+    super(options);
+    if (!Number.isFinite(pointSize) || pointSize <= 0) {
+      throw new TypeError(
+        "ScatterSeries pointSize must be a finite number greater than 0",
+      );
+    }
+    if (
+      !Number.isFinite(pointOpacity) ||
+      pointOpacity < 0 ||
+      pointOpacity > 1
+    ) {
+      throw new TypeError(
+        "ScatterSeries pointOpacity must be a finite number between 0 and 1",
+      );
+    }
+    if (!Number.isFinite(pointStrokeWidth) || pointStrokeWidth < 0) {
+      throw new TypeError(
+        "ScatterSeries pointStrokeWidth must be a finite number greater than or equal to 0",
+      );
+    }
+    validateScatterX(this.rawX, this.length);
+    this.type = "scatter";
+    this.pointSize = pointSize;
+    this.pointOpacity = pointOpacity;
+    this.pointStrokeColor = pointStrokeColor;
+    this.pointStrokeWidth = pointStrokeWidth;
+  }
+
+  append(xValues, yValues) {
+    const xLength = Array.isArray(xValues) || ArrayBuffer.isView(xValues)
+      ? xValues.length
+      : 0;
+    const yLength = Array.isArray(yValues) || ArrayBuffer.isView(yValues)
+      ? yValues.length
+      : 0;
+    const appendLength = Math.min(xLength, yLength);
+    if (appendLength) {
+      validateScatterX(
+        xValues,
+        appendLength,
+        this.length ? this.rawX[this.length - 1] : -Infinity,
+      );
+    }
+    super.append(xValues, yValues);
+  }
+}
+
 export class BarSeries extends LodSeries {
   constructor({ orientation = "vertical", ...options }) {
     super(options);
@@ -285,3 +353,4 @@ export const createLineSeries = (options) => new LineSeries(options);
 export const createSeries = createLineSeries;
 export const createAreaSeries = (options) => new AreaSeries(options);
 export const createBarSeries = (options) => new BarSeries(options);
+export const createScatterSeries = (options) => new ScatterSeries(options);

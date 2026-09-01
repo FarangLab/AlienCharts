@@ -40,6 +40,13 @@ export interface AreaSeriesOptions extends SeriesOptions {
   fillOpacity?: number;
 }
 
+export interface ScatterSeriesOptions extends SeriesOptions {
+  pointSize?: number;
+  pointOpacity?: number;
+  pointStrokeColor?: string;
+  pointStrokeWidth?: number;
+}
+
 export interface VisibleSeriesPoints {
   x: Float64Array;
   y: Float32Array;
@@ -91,6 +98,31 @@ export class AreaSeries {
   ): VisibleSeriesPoints;
 }
 
+export class ScatterSeries {
+  constructor(options: ScatterSeriesOptions);
+
+  id: string;
+  name: string;
+  color: string;
+  tags: Array<string | SeriesTag>;
+  pointSize: number;
+  pointOpacity: number;
+  pointStrokeColor: string;
+  pointStrokeWidth: number;
+  maxLevels: number;
+  readonly type: "scatter";
+  readonly length: number;
+  rawX: Float64Array;
+  rawY: Float32Array;
+
+  append(xValues: NumericArray, yValues: NumericArray): void;
+  getVisiblePoints(
+    xMin: number,
+    xMax: number,
+    pixelWidth: number,
+  ): VisibleSeriesPoints;
+}
+
 export type BarOrientation = "vertical" | "horizontal";
 
 export interface BarSeriesOptions extends SeriesOptions {
@@ -122,7 +154,7 @@ export class BarSeries {
 export interface Chart {
   id: string;
   title: string;
-  series: LineSeries[] | AreaSeries[] | BarSeries[];
+  series: LineSeries[] | AreaSeries[] | BarSeries[] | ScatterSeries[];
   categories?: Array<string | ChartCategory>;
   xAxisLabel?: string;
   pinned?: boolean;
@@ -252,4 +284,5 @@ export function createLineSeries(options: LineSeriesOptions): LineSeries;
 export function createSeries(options: LineSeriesOptions): LineSeries;
 export function createAreaSeries(options: AreaSeriesOptions): AreaSeries;
 export function createBarSeries(options: BarSeriesOptions): BarSeries;
+export function createScatterSeries(options: ScatterSeriesOptions): ScatterSeries;
 export function createMockCharts(options?: MockChartsOptions): Chart[];
