@@ -1,7 +1,9 @@
 export { createChartGrid } from "./createChartGrid.js";
 export {
+  AreaSeries,
   BarSeries,
   LineSeries,
+  createAreaSeries,
   createBarSeries,
   createLineSeries,
   createSeries,

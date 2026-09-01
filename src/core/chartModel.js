@@ -14,7 +14,16 @@ const BAR_CAPABILITIES = Object.freeze({
   movingAverage: false,
 });
 
+const AREA_CAPABILITIES = LINE_CAPABILITIES;
+
 const CHART_DEFINITIONS = Object.freeze({
+  area: Object.freeze({
+    capabilities: AREA_CAPABILITIES,
+    defaultOrientation: "vertical",
+    orientationFromSeries: false,
+    orientations: Object.freeze(["vertical"]),
+    rangeIncludesZero: true,
+  }),
   line: Object.freeze({
     capabilities: LINE_CAPABILITIES,
     defaultOrientation: "vertical",

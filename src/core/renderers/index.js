@@ -1,7 +1,9 @@
+import { createAreaRenderer } from "./areaRenderer.js";
 import { createBarRenderer } from "./barRenderer.js";
 import { createLineRenderer } from "./lineRenderer.js";
 
 const RENDERER_FACTORIES = Object.freeze({
+  area: createAreaRenderer,
   bar: createBarRenderer,
   line: createLineRenderer,
 });

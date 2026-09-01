@@ -36,6 +36,10 @@ export interface LineSeriesOptions extends SeriesOptions {
   lineStyle?: "solid" | "dashed" | "dotted";
 }
 
+export interface AreaSeriesOptions extends SeriesOptions {
+  fillOpacity?: number;
+}
+
 export interface VisibleSeriesPoints {
   x: Float64Array;
   y: Float32Array;
@@ -53,6 +57,28 @@ export class LineSeries {
   lineStyle: "solid" | "dashed" | "dotted";
   maxLevels: number;
   readonly type: "line";
+  readonly length: number;
+  rawX: Float64Array;
+  rawY: Float32Array;
+
+  append(xValues: NumericArray, yValues: NumericArray): void;
+  getVisiblePoints(
+    xMin: number,
+    xMax: number,
+    pixelWidth: number,
+  ): VisibleSeriesPoints;
+}
+
+export class AreaSeries {
+  constructor(options: AreaSeriesOptions);
+
+  id: string;
+  name: string;
+  color: string;
+  tags: Array<string | SeriesTag>;
+  fillOpacity: number;
+  maxLevels: number;
+  readonly type: "area";
   readonly length: number;
   rawX: Float64Array;
   rawY: Float32Array;
@@ -96,7 +122,7 @@ export class BarSeries {
 export interface Chart {
   id: string;
   title: string;
-  series: LineSeries[] | BarSeries[];
+  series: LineSeries[] | AreaSeries[] | BarSeries[];
   categories?: Array<string | ChartCategory>;
   xAxisLabel?: string;
   pinned?: boolean;
@@ -224,5 +250,6 @@ export interface MockChartsOptions {
 export function createLineSeries(options: LineSeriesOptions): LineSeries;
 /** @deprecated Use createLineSeries for explicit line-series naming. */
 export function createSeries(options: LineSeriesOptions): LineSeries;
+export function createAreaSeries(options: AreaSeriesOptions): AreaSeries;
 export function createBarSeries(options: BarSeriesOptions): BarSeries;
 export function createMockCharts(options?: MockChartsOptions): Chart[];

@@ -1,6 +1,8 @@
 export {
+  AreaSeries,
   BarSeries,
   LineSeries,
+  createAreaSeries,
   createBarSeries,
   createLineSeries,
   createSeries,

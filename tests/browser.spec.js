@@ -8,8 +8,10 @@ test("standalone global build renders, updates, and cleans up", async ({
   await page.goto("/examples/standalone.html");
 
   const exports = await page.evaluate(() => [
+    "AreaSeries",
     "BarSeries",
     "LineSeries",
+    "createAreaSeries",
     "createBarSeries",
     "createChartGrid",
     "createLineSeries",
@@ -46,6 +48,12 @@ test("GitHub Pages demo renders and appends live data", async ({ page }) => {
   await expect(
     page.locator("[data-demo-toolbar]").getByRole("spinbutton"),
   ).toHaveCount(1);
+  const chartType = page.getByRole("combobox", { name: "Chart type" });
+  await expect(chartType).toHaveValue("mixed");
+  await expect(page.locator("[data-demo-page]")).toHaveAttribute(
+    "data-demo-chart-type",
+    "mixed",
+  );
   await expect(page.getByRole("link", { name: "View on GitHub" })).toBeVisible();
   await expect.poll(() =>
     page.locator("[data-demo-status]").innerText(),
@@ -76,6 +84,21 @@ test("GitHub Pages demo renders and appends live data", async ({ page }) => {
 
   await latestValueLine.click();
   await expect(page.locator("[data-latest-lines] > *")).toHaveCount(0);
+
+  await chartType.selectOption("area");
+  await expect(page.locator("[data-demo-page]")).toHaveAttribute(
+    "data-demo-chart-type",
+    "area",
+  );
+  await expect(page.locator("[data-chart-index]")).toHaveCount(50);
+  const areaGpuError = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() =>
+      requestAnimationFrame(resolve)));
+    const gl = document.querySelector("canvas").getContext("webgl2");
+    gl.finish();
+    return gl.getError();
+  });
+  expect(areaGpuError).toBe(0);
 
   await page.getByRole("button", { name: "Light theme" }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
@@ -770,15 +793,16 @@ test("GPU bar charts render and interact in both orientations", async ({ page })
   expect(errors).toEqual([]);
 });
 
-test("line and bar renderers safely alternate on one antialiased surface", async ({ page }) => {
+test("line, area, and bar renderers safely alternate on one antialiased surface", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/examples/mixed.html");
   const cells = page.locator("[data-chart-index]");
-  await expect(cells).toHaveCount(4);
+  await expect(cells).toHaveCount(6);
   await expect(page.getByText("line-first", { exact: true })).toBeVisible();
-  await expect(page.getByText("bar-fourth", { exact: true })).toBeVisible();
+  await expect(page.getByText("area-third", { exact: true })).toBeVisible();
+  await expect(page.getByText("area-sixth", { exact: true })).toBeVisible();
 
   const assertGpuSurface = async () => {
     const gpuError = await page.evaluate(async () => {
@@ -795,14 +819,57 @@ test("line and bar renderers safely alternate on one antialiased surface", async
 
   await assertGpuSurface();
   await cells.nth(2).hover({ position: { x: 220, y: 140 } });
-  await expect(page.getByText("line-third series")).toBeVisible();
-  await cells.nth(3).hover({ position: { x: 220, y: 140 } });
-  await expect(page.getByText("bar-fourth series")).toBeVisible();
+  await expect(page.getByText("area-third series")).toBeVisible();
+  await cells.nth(4).hover({ position: { x: 220, y: 140 } });
+  await expect(page.getByText("bar-fifth series")).toBeVisible();
 
   await page.evaluate(() => window.alienchartsMixedExample.reverse());
-  await expect(page.getByText("bar-fourth", { exact: true })).toBeVisible();
+  await expect(page.getByText("area-sixth", { exact: true })).toBeVisible();
   await assertGpuSurface();
-  await cells.nth(3).hover({ position: { x: 220, y: 140 } });
+  await cells.nth(5).hover({ position: { x: 220, y: 140 } });
   await expect(page.getByText("line-first series")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("area charts render, append, and retain line-chart interactions", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/examples/areas.html");
+  const cell = page.locator("[data-chart-index]");
+  await expect(cell).toHaveCount(1);
+  await expect(page.locator("canvas")).toHaveAttribute("width", /[1-9]/);
+
+  const gpuError = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() =>
+      requestAnimationFrame(resolve)));
+    const gl = document.querySelector("canvas").getContext("webgl2");
+    gl.finish();
+    return gl.getError();
+  });
+  expect(gpuError).toBe(0);
+  const image = await page.locator("canvas").screenshot();
+  expect(image.byteLength).toBeGreaterThan(5000);
+
+  await cell.hover({ position: { x: 250, y: 160 } });
+  await expect(page.locator("[data-crosshair-tooltip]")).toBeVisible();
+  await expect(page.getByText("Primary area")).toBeVisible();
+  await cell.click({ position: { x: 250, y: 160 } });
+  await expect(page.getByRole("button", { name: "Draw trendline" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Toggle moving average" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Area marker" })).toBeVisible();
+  await expect(page.locator("[data-latest-lines] > *")).toHaveCount(2);
+
+  const previousLength = await page.evaluate(() =>
+    window.alienchartsAreasExample.primary.length);
+  await page.evaluate(() => window.alienchartsAreasExample.append());
+  await expect.poll(() => page.evaluate(() =>
+    window.alienchartsAreasExample.primary.length)).toBe(previousLength + 1);
+  await page.getByRole("button", { name: "Maximize chart" }).click();
+  await expect(page.locator("[data-aliencharts-fullscreen]")).toBeVisible();
+  await page.getByRole("button", { name: "Exit fullscreen" }).click();
+  await page.evaluate(() => window.alienchartsAreasExample.controller.destroy());
+  await expect(page.locator("#app > *")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

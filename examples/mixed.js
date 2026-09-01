@@ -1,5 +1,6 @@
 import "../dist/aliencharts.css";
 import {
+  createAreaSeries,
   createBarSeries,
   createChartGrid,
   createLineSeries,
@@ -29,12 +30,25 @@ const makeBarChart = (id, color, orientation = "vertical") => ({
     y: [5, 8, -3, 11, 6, 13, 9, 7],
   })],
 });
+const makeAreaChart = (id, color, offset) => ({
+  id,
+  title: id,
+  series: [createAreaSeries({
+    id: `${id}-series`,
+    name: `${id} series`,
+    color,
+    x,
+    y: x.map((value) => offset + Math.cos(value / 10) * 8),
+  })],
+});
 
 const charts = [
   makeLineChart("line-first", "#38bdf8", 20),
   makeBarChart("bar-second", "#22c55e"),
-  makeLineChart("line-third", "#f59e0b", 35),
-  makeBarChart("bar-fourth", "#a855f7", "horizontal"),
+  makeAreaChart("area-third", "#f59e0b", 5),
+  makeLineChart("line-fourth", "#ef4444", 35),
+  makeBarChart("bar-fifth", "#a855f7", "horizontal"),
+  makeAreaChart("area-sixth", "#14b8a6", -2),
 ];
 const controller = createChartGrid(document.querySelector("#app"), {
   antialiasLines: true,

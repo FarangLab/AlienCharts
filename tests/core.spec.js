@@ -14,6 +14,7 @@ import {
   formatValueWithMaxDigits,
 } from "../src/core/chartRenderer.js";
 import {
+  createAreaSeries,
   createBarSeries,
   createLineSeries,
   createSeries,
@@ -148,6 +149,11 @@ test("chart descriptors validate types and expose feature capabilities", () => {
     x: [0],
     y: [1],
   });
+  const area = createAreaSeries({
+    id: "area",
+    x: [0, 1],
+    y: [1, 2],
+  });
   const lineDescriptor = resolveChartDescriptor({
     id: "line-chart",
     series: [line],
@@ -187,6 +193,33 @@ test("chart descriptors validate types and expose feature capabilities", () => {
       movingAverage: false,
     },
   });
+  const areaDescriptor = resolveChartDescriptor({
+    id: "area-chart",
+    series: [area],
+  });
+  expect(areaDescriptor).toMatchObject({
+    type: "area",
+    orientation: "vertical",
+    rangeIncludesZero: true,
+    capabilities: {
+      appendAnimation: true,
+      drawings: true,
+      latestValue: true,
+      markers: true,
+      movingAverage: true,
+    },
+  });
+  expect(area.fillOpacity).toBe(0.25);
+  expect(createAreaSeries({
+    id: "custom-area",
+    fillOpacity: 0.6,
+  }).fillOpacity).toBe(0.6);
+  for (const fillOpacity of [-0.1, 1.1, Infinity, NaN]) {
+    expect(() => createAreaSeries({
+      id: "invalid-area",
+      fillOpacity,
+    })).toThrow("fillOpacity must be a finite number between 0 and 1");
+  }
   expect(getSeriesType({ id: "legacy" })).toBe("line");
   expect(() => getSeriesType({ type: "scatter" })).toThrow(
     'Unknown AlienCharts series type: "scatter"',
@@ -195,6 +228,10 @@ test("chart descriptors validate types and expose feature capabilities", () => {
     id: "mixed",
     series: [line, bar],
   })).toThrow("cannot mix line and bar series");
+  expect(() => resolveChartDescriptor({
+    id: "mixed-area",
+    series: [line, area],
+  })).toThrow("cannot mix line and area series");
 });
 
 test("chart categories support indexed and explicitly positioned labels", () => {
@@ -227,7 +264,7 @@ test("chart categories support indexed and explicitly positioned labels", () => 
   })).toThrow("duplicate category value 1");
 });
 
-test("line and bar range policies remain distinct", () => {
+test("line, area, and bar range policies remain distinct", () => {
   const positiveLine = createLineSeries({
     id: "line",
     x: [0, 1],
@@ -238,9 +275,16 @@ test("line and bar range policies remain distinct", () => {
     x: [0, 1],
     y: [10, 20],
   });
+  const positiveArea = createAreaSeries({
+    id: "area",
+    x: [0, 1],
+    y: [10, 20],
+  });
   const lineChart = { id: "line", series: [positiveLine] };
   const barChart = { id: "bar", series: [positiveBar] };
+  const areaChart = { id: "area", series: [positiveArea] };
   expect(getYRange(lineChart, 0, 1, 100).minY).toBeGreaterThan(0);
+  expect(getYRange(areaChart, 0, 1, 100).minY).toBe(0);
   expect(getYRange(barChart, 0, 1, 100).minY).toBe(0);
 
   const emptyFixed = {

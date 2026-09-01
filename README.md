@@ -16,7 +16,7 @@ By rendering every series with WebGL, AlienCharts keeps dense chart grids smooth
 
 [Open the live interactive demo](https://faranglab.github.io/AlienCharts/)
 
-> **Note:** AlienCharts currently supports **line charts** and **bar charts**. Other chart types may be added in the future.
+> **Note:** AlienCharts currently supports **line charts**, **bar charts** and **area charts**. Other chart types may be added in the future.
 
 ![AlienCharts chart grid example](./assets/chartgrid.png)
 
@@ -181,6 +181,24 @@ typed arrays, an optional maximum LOD level count, and `lineStyle` set to
 `append(xValues, yValues)` method efficiently extends the typed backing arrays.
 The existing `createSeries(options)` API remains available as a
 backward-compatible alias.
+
+### Area series
+
+Use `createAreaSeries()` for unstacked areas filled to zero.
+
+```js
+import { createAreaSeries } from "aliencharts";
+
+const utilization = createAreaSeries({
+  id: "utilization",
+  color: "#38bdf8",
+  fillOpacity: 0.3,
+  x: [0, 1, 2, 3, 4],
+  y: [4, 7, -2, 9, 5],
+});
+```
+
+`fillOpacity` defaults to `0.25` and accepts values from `0` through `1`.
 
 ### Bar series
 

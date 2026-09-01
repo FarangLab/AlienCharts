@@ -1,7 +1,9 @@
 export { ChartGrid } from "./ChartGridAdapter.jsx";
 export {
+  AreaSeries,
   BarSeries,
   LineSeries,
+  createAreaSeries,
   createBarSeries,
   createLineSeries,
   createSeries,

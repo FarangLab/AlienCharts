@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChartGrid } from "../src/react/index.js";
+import { ChartGrid, createAreaSeries } from "../src/react/index.js";
 import { createMockCharts } from "../src/core/mockData.js";
 
 const getCurrentTheme = () =>
@@ -29,6 +29,29 @@ const appendPoints = (charts, pointsPerSeries) => {
   });
 };
 
+const createDemoCharts = (options, chartType) => {
+  const charts = createMockCharts(options);
+  if (chartType === "line") return charts;
+  return charts.map((chart, chartIndex) => {
+    const useArea = chartType === "area" || chartIndex % 2 === 1;
+    if (!useArea) return chart;
+    return {
+      ...chart,
+      series: chart.series.map((series, seriesIndex) =>
+        createAreaSeries({
+          id: series.id,
+          name: series.name,
+          color: series.color,
+          tags: series.tags,
+          maxLevels: series.maxLevels,
+          fillOpacity: Math.max(0.12, 0.3 - seriesIndex * 0.04),
+          x: series.rawX.subarray(0, series.length),
+          y: series.rawY.subarray(0, series.length),
+        })),
+    };
+  });
+};
+
 function DemoPage({
   Button,
   Input,
@@ -37,6 +60,7 @@ function DemoPage({
   initialPointCount = 100000,
   initialSeriesPerChart = 2,
   initialColumns = 3,
+  initialChartType = "mixed",
   initialLiveAppend = false,
   showDatasetControls = true,
 }) {
@@ -44,6 +68,7 @@ function DemoPage({
   const [pointCount, setPointCount] = useState(initialPointCount);
   const [seriesPerChart, setSeriesPerChart] = useState(initialSeriesPerChart);
   const [columns, setColumns] = useState(initialColumns);
+  const [chartType, setChartType] = useState(initialChartType);
   const [liveAppend, setLiveAppend] = useState(initialLiveAppend);
   const [gridLines, setGridLines] = useState(false);
   const [antialiasLines, setAntialiasLines] = useState(false);
@@ -58,11 +83,11 @@ function DemoPage({
   const [selectedDrawingId, setSelectedDrawingId] = useState(null);
   const [movingAverageByChart, setMovingAverageByChart] = useState({});
   const [charts, setCharts] = useState(() => {
-    const generated = createMockCharts({
+    const generated = createDemoCharts({
       chartCount: initialChartCount,
       pointCount: initialPointCount,
       seriesPerChart: initialSeriesPerChart,
-    });
+    }, initialChartType);
     return generated;
   });
   const chartsRef = useRef(charts);
@@ -88,16 +113,16 @@ function DemoPage({
     }
     const generation = mockRevision;
     void generation;
-    const generated = createMockCharts({
+    const generated = createDemoCharts({
       chartCount,
       pointCount,
       seriesPerChart,
-    });
+    }, chartType);
     chartsRef.current = generated;
     setCharts(generated);
     setAppendedPoints(0);
     setDataRevision((value) => value + 1);
-  }, [chartCount, pointCount, seriesPerChart, mockRevision]);
+  }, [chartCount, chartType, pointCount, seriesPerChart, mockRevision]);
 
   useEffect(() => {
     chartsRef.current = charts;
@@ -185,6 +210,7 @@ function DemoPage({
   return (
     <div
       className="flex h-full min-h-0 flex-col bg-background"
+      data-demo-chart-type={chartType}
       data-demo-page
     >
       <div
@@ -239,6 +265,19 @@ function DemoPage({
             </label>
           </>
         ) : null}
+        <label className="flex items-center gap-1.5 text-muted-foreground">
+          Chart type
+          <select
+            aria-label="Chart type"
+            className="h-7 rounded-sm border border-border/60 bg-background px-2 text-foreground"
+            value={chartType}
+            onChange={(event) => setChartType(event.target.value)}
+          >
+            <option value="mixed">Line + area grid</option>
+            <option value="line">Line</option>
+            <option value="area">Area</option>
+          </select>
+        </label>
         <label className="flex items-center gap-1.5 text-muted-foreground">
           Columns
           <Input
@@ -305,7 +344,7 @@ function DemoPage({
           className="ml-auto text-xs text-muted-foreground"
           data-demo-status
         >
-          {chartCount} charts / {seriesPerChart} series /{" "}
+          {chartCount} charts / {seriesPerChart} series / {chartType} /{" "}
           {(pointCount + appendedPoints).toLocaleString()} points
           {appendedPoints > 0
             ? ` / +${appendedPoints.toLocaleString()} live`

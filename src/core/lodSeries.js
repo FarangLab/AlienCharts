@@ -251,6 +251,23 @@ export class LineSeries extends LodSeries {
   }
 }
 
+export class AreaSeries extends LodSeries {
+  constructor({ fillOpacity = 0.25, ...options }) {
+    super(options);
+    if (
+      !Number.isFinite(fillOpacity) ||
+      fillOpacity < 0 ||
+      fillOpacity > 1
+    ) {
+      throw new TypeError(
+        "AreaSeries fillOpacity must be a finite number between 0 and 1",
+      );
+    }
+    this.type = "area";
+    this.fillOpacity = fillOpacity;
+  }
+}
+
 export class BarSeries extends LodSeries {
   constructor({ orientation = "vertical", ...options }) {
     super(options);
@@ -266,4 +283,5 @@ export class BarSeries extends LodSeries {
 
 export const createLineSeries = (options) => new LineSeries(options);
 export const createSeries = createLineSeries;
+export const createAreaSeries = (options) => new AreaSeries(options);
 export const createBarSeries = (options) => new BarSeries(options);

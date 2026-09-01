@@ -41,7 +41,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -122,7 +123,8 @@ input {
 }
 
 .demo-button,
-.demo-input {
+.demo-input,
+select {
   box-sizing: border-box;
   height: 1.8rem;
   border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
@@ -138,6 +140,10 @@ input {
 
 .demo-input {
   width: 5.5rem;
+  padding: 0 0.4rem;
+}
+
+select {
   padding: 0 0.4rem;
 }
 
