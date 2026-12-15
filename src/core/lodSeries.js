@@ -49,24 +49,45 @@ const buildLod = (rawX, rawY, bucketSize, startIndex = 0, endIndex = rawX.length
 
   for (let start = alignedStart; start < alignedEnd; start += bucketSize) {
     const end = Math.min(alignedEnd, start + bucketSize);
+    const last = end - 1;
     let minIndex = start;
     let maxIndex = start;
+    let minVal = rawY[start];
+    let maxVal = minVal;
     for (let i = start + 1; i < end; i += 1) {
-      if (rawY[i] < rawY[minIndex]) minIndex = i;
-      if (rawY[i] > rawY[maxIndex]) maxIndex = i;
+      const v = rawY[i];
+      if (v < minVal) {
+        minVal = v;
+        minIndex = i;
+      }
+      if (v > maxVal) {
+        maxVal = v;
+        maxIndex = i;
+      }
     }
 
-    const indices = [];
-    pushUniqueSorted(indices, start);
-    pushUniqueSorted(indices, minIndex);
-    pushUniqueSorted(indices, maxIndex);
-    pushUniqueSorted(indices, end - 1);
-    indices.sort((a, b) => a - b);
+    const firstMid = minIndex < maxIndex ? minIndex : maxIndex;
+    const secondMid = minIndex < maxIndex ? maxIndex : minIndex;
 
-    for (let i = 0; i < indices.length; i += 1) {
-      const sourceIndex = indices[i];
-      x[out] = rawX[sourceIndex];
-      y[out] = rawY[sourceIndex];
+    x[out] = rawX[start];
+    y[out] = rawY[start];
+    out += 1;
+    let prev = start;
+    if (firstMid > prev) {
+      x[out] = rawX[firstMid];
+      y[out] = rawY[firstMid];
+      out += 1;
+      prev = firstMid;
+    }
+    if (secondMid > prev) {
+      x[out] = rawX[secondMid];
+      y[out] = rawY[secondMid];
+      out += 1;
+      prev = secondMid;
+    }
+    if (last > prev) {
+      x[out] = rawX[last];
+      y[out] = rawY[last];
       out += 1;
     }
   }
@@ -226,15 +247,30 @@ class LodSeries {
   }
 
   getVisiblePoints(xMin, xMax, pixelWidth) {
+    if (
+      this._visResult &&
+      this._visLength === this.length &&
+      this._visXMin === xMin &&
+      this._visXMax === xMax &&
+      this._visWidth === pixelWidth
+    ) {
+      return this._visResult;
+    }
     const level = this.selectLevel(xMin, xMax, pixelWidth);
     const start = Math.max(0, lowerBound(level.x, xMin) - 1);
     const end = Math.min(level.x.length, upperBound(level.x, xMax) + 1);
-    return {
+    const result = {
       x: level.x.subarray(start, end),
       y: level.y.subarray(start, end),
       bucketSize: level.bucketSize,
       pointCount: Math.max(0, end - start),
     };
+    this._visLength = this.length;
+    this._visXMin = xMin;
+    this._visXMax = xMax;
+    this._visWidth = pixelWidth;
+    this._visResult = result;
+    return result;
   }
 }
 

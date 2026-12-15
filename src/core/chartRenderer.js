@@ -178,6 +178,13 @@ const getInitialView = (chart, initialVisiblePoints = null) => {
 const getYRange = (chart, xMin, xMax, width, suppliedDescriptor) => {
   const descriptor =
     suppliedDescriptor || resolveChartDescriptor(chart);
+  const fixedMinY = Number(chart.yRange?.min);
+  const fixedMaxY = Number(chart.yRange?.max);
+  const hasFixedYRange =
+    Number.isFinite(fixedMinY) &&
+    Number.isFinite(fixedMaxY) &&
+    fixedMinY < fixedMaxY;
+
   let minY = Infinity;
   let maxY = -Infinity;
   let renderedPoints = 0;
@@ -186,19 +193,17 @@ const getYRange = (chart, xMin, xMax, width, suppliedDescriptor) => {
     const visible = series.getVisiblePoints(xMin, xMax, width);
     renderedPoints += visible.pointCount;
     bucketSize = Math.max(bucketSize, visible.bucketSize);
-    for (let index = 0; index < visible.y.length; index += 1) {
-      minY = Math.min(minY, visible.y[index]);
-      maxY = Math.max(maxY, visible.y[index]);
+    if (!hasFixedYRange) {
+      const ys = visible.y;
+      for (let index = 0; index < ys.length; index += 1) {
+        const y = ys[index];
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
     }
   });
 
-  const fixedMinY = Number(chart.yRange?.min);
-  const fixedMaxY = Number(chart.yRange?.max);
-  if (
-    Number.isFinite(fixedMinY) &&
-    Number.isFinite(fixedMaxY) &&
-    fixedMinY < fixedMaxY
-  ) {
+  if (hasFixedYRange) {
     return {
       minY: fixedMinY,
       maxY: fixedMaxY,
