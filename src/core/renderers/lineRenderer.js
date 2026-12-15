@@ -110,13 +110,18 @@ const fillSeriesPoints = ({
   pointCount,
   animatedPoint,
 }) => {
+  const xs = visiblePoints.x;
+  const ys = visiblePoints.y;
+  const animIndex = animatedPoint ? animatedPoint.index : -1;
   for (let index = 0; index < pointCount; index += 1) {
-    const source =
-      animatedPoint && index === animatedPoint.index
-        ? animatedPoint
-        : { x: visiblePoints.x[index], y: visiblePoints.y[index] };
-    vertices[index * 2] = source.x;
-    vertices[index * 2 + 1] = source.y;
+    const out = index * 2;
+    if (index === animIndex) {
+      vertices[out] = animatedPoint.x;
+      vertices[out + 1] = animatedPoint.y;
+    } else {
+      vertices[out] = xs[index];
+      vertices[out + 1] = ys[index];
+    }
   }
 };
 
@@ -140,23 +145,20 @@ const getSinglePointSegment = ({ series, state, yRange, plot }) => {
 const writeAntialiasVertex = (
   vertices,
   offset,
-  start,
-  end,
+  sx,
+  sy,
+  ex,
+  ey,
   side,
   along,
 ) => {
-  vertices[offset] = start.x;
-  vertices[offset + 1] = start.y;
-  vertices[offset + 2] = end.x;
-  vertices[offset + 3] = end.y;
+  vertices[offset] = sx;
+  vertices[offset + 1] = sy;
+  vertices[offset + 2] = ex;
+  vertices[offset + 3] = ey;
   vertices[offset + 4] = side;
   vertices[offset + 5] = along;
 };
-
-const getSeriesPoint = (visiblePoints, animatedPoint, index) =>
-  animatedPoint && index === animatedPoint.index
-    ? { x: animatedPoint.x, y: animatedPoint.y }
-    : { x: visiblePoints.x[index], y: visiblePoints.y[index] };
 
 const fillAntialiasSeriesSegments = ({
   vertices,
@@ -164,25 +166,44 @@ const fillAntialiasSeriesSegments = ({
   pointCount,
   animatedPoint,
 }) => {
+  const xs = visiblePoints.x;
+  const ys = visiblePoints.y;
+  const animIndex = animatedPoint ? animatedPoint.index : -1;
   let offset = 0;
   for (let index = 0; index < pointCount - 1; index += 1) {
-    const start = getSeriesPoint(visiblePoints, animatedPoint, index);
-    const end = getSeriesPoint(visiblePoints, animatedPoint, index + 1);
-    [
-      [-1, 0], [1, 0], [-1, 1],
-      [-1, 1], [1, 0], [1, 1],
-    ].forEach(([side, along]) => {
-      writeAntialiasVertex(vertices, offset, start, end, side, along);
-      offset += AA_VERTEX_FLOAT_STRIDE;
-    });
+    const sx = index === animIndex ? animatedPoint.x : xs[index];
+    const sy = index === animIndex ? animatedPoint.y : ys[index];
+    const next = index + 1;
+    const ex = next === animIndex ? animatedPoint.x : xs[next];
+    const ey = next === animIndex ? animatedPoint.y : ys[next];
+
+    writeAntialiasVertex(vertices, offset, sx, sy, ex, ey, -1, 0);
+    offset += AA_VERTEX_FLOAT_STRIDE;
+    writeAntialiasVertex(vertices, offset, sx, sy, ex, ey, 1, 0);
+    offset += AA_VERTEX_FLOAT_STRIDE;
+    writeAntialiasVertex(vertices, offset, sx, sy, ex, ey, -1, 1);
+    offset += AA_VERTEX_FLOAT_STRIDE;
+    writeAntialiasVertex(vertices, offset, sx, sy, ex, ey, -1, 1);
+    offset += AA_VERTEX_FLOAT_STRIDE;
+    writeAntialiasVertex(vertices, offset, sx, sy, ex, ey, 1, 0);
+    offset += AA_VERTEX_FLOAT_STRIDE;
+    writeAntialiasVertex(vertices, offset, sx, sy, ex, ey, 1, 1);
+    offset += AA_VERTEX_FLOAT_STRIDE;
   }
   return offset / AA_VERTEX_FLOAT_STRIDE;
 };
 
-const projectDataToPixel = ({ x, y, state, yRange, plot }) => ({
-  x: plot.x + ((x - state.xMin) / (state.xMax - state.xMin)) * plot.width,
-  y: plot.y + ((yRange.maxY - y) / (yRange.maxY - yRange.minY)) * plot.height,
-});
+let patternedScratch = new Float32Array(4096);
+
+const ensurePatternedScratch = (requiredFloats) => {
+  if (patternedScratch.length >= requiredFloats) return patternedScratch;
+  let nextLength = patternedScratch.length;
+  while (nextLength < requiredFloats) nextLength *= 2;
+  const grown = new Float32Array(nextLength);
+  grown.set(patternedScratch, 0);
+  patternedScratch = grown;
+  return patternedScratch;
+};
 
 const buildPatternedSeriesSegments = ({
   visiblePoints,
@@ -193,17 +214,40 @@ const buildPatternedSeriesSegments = ({
   plot,
   pattern,
 }) => {
-  const vertices = [];
+  const xs = visiblePoints.x;
+  const ys = visiblePoints.y;
+  const animIndex = animatedPoint ? animatedPoint.index : -1;
+  const xSpan = state.xMax - state.xMin;
+  const ySpan = yRange.maxY - yRange.minY;
+  if (!xSpan || !ySpan) return { vertices: patternedScratch, count: 0 };
+  const xScale = plot.width / xSpan;
+  const yScale = plot.height / ySpan;
+  const xMin = state.xMin;
+  const maxY = yRange.maxY;
+  const plotX = plot.x;
+  const plotY = plot.y;
+
+  let count = 0;
   let distance = 0;
-  const [lineLength, gapLength] = pattern;
-  const patternLength = lineLength + gapLength;
+  const lineLength = pattern[0];
+  const patternLength = lineLength + pattern[1];
+
   for (let index = 0; index < pointCount - 1; index += 1) {
-    const start = getSeriesPoint(visiblePoints, animatedPoint, index);
-    const end = getSeriesPoint(visiblePoints, animatedPoint, index + 1);
-    const startPx = projectDataToPixel({ ...start, state, yRange, plot });
-    const endPx = projectDataToPixel({ ...end, state, yRange, plot });
-    const pixelLength = Math.hypot(endPx.x - startPx.x, endPx.y - startPx.y);
+    const sx = index === animIndex ? animatedPoint.x : xs[index];
+    const sy = index === animIndex ? animatedPoint.y : ys[index];
+    const next = index + 1;
+    const ex = next === animIndex ? animatedPoint.x : xs[next];
+    const ey = next === animIndex ? animatedPoint.y : ys[next];
+
+    const startPxX = plotX + (sx - xMin) * xScale;
+    const startPxY = plotY + (maxY - sy) * yScale;
+    const endPxX = plotX + (ex - xMin) * xScale;
+    const endPxY = plotY + (maxY - ey) * yScale;
+    const pixelLength = Math.hypot(endPxX - startPxX, endPxY - startPxY);
     if (!Number.isFinite(pixelLength) || pixelLength <= 0) continue;
+
+    const dx = ex - sx;
+    const dy = ey - sy;
     let consumed = 0;
     while (consumed < pixelLength) {
       const phase = distance % patternLength;
@@ -213,18 +257,18 @@ const buildPatternedSeriesSegments = ({
       if (phase < lineLength) {
         const t0 = consumed / pixelLength;
         const t1 = (consumed + step) / pixelLength;
-        vertices.push(
-          start.x + (end.x - start.x) * t0,
-          start.y + (end.y - start.y) * t0,
-          start.x + (end.x - start.x) * t1,
-          start.y + (end.y - start.y) * t1,
-        );
+        const out = ensurePatternedScratch(count + 4);
+        out[count] = sx + dx * t0;
+        out[count + 1] = sy + dy * t0;
+        out[count + 2] = sx + dx * t1;
+        out[count + 3] = sy + dy * t1;
+        count += 4;
       }
       consumed += step;
       distance += step;
     }
   }
-  return vertices;
+  return { vertices: patternedScratch, count };
 };
 
 const normalizeMovingAverage = (movingAverage) => {
@@ -276,6 +320,7 @@ const getMovingAverageSeriesForChart = ({
   chart,
   movingAverage,
   cache,
+  drawCounter = 0,
 }) => {
   const normalized = normalizeMovingAverage(movingAverage);
   if (!normalized) return [];
@@ -308,6 +353,7 @@ const getMovingAverageSeriesForChart = ({
       cached.series.color = series.color;
       cached.series.name =
         `${series.name} ${normalized.type.toUpperCase()} ${normalized.period}`;
+      cached.lastUsedDraw = drawCounter;
       return cached.series;
     }
     const movingY = calculateMovingAverageChunk({
@@ -328,6 +374,7 @@ const getMovingAverageSeriesForChart = ({
       sourceSeries: series,
       sourceLength: series.length,
       series: movingSeries,
+      lastUsedDraw: drawCounter,
     });
     return movingSeries;
   }).filter(Boolean);
@@ -373,6 +420,35 @@ export const createLineRenderer = (gl) => {
   const buffers = new Map();
   const antialiasBuffers = new Map();
   const movingAverageCache = new Map();
+  let drawCounter = 0;
+
+  const acquireBuffer = (cache, key, requiredFloats) => {
+    const entry = getDynamicBuffer(gl, cache, key, requiredFloats);
+    entry.lastUsedDraw = drawCounter;
+    return entry;
+  };
+
+  const sweepStaleCaches = () => {
+    const bufferMaxAge = Math.max(256, (buffers.size + antialiasBuffers.size) * 2);
+    for (const [key, entry] of buffers) {
+      if (drawCounter - (entry.lastUsedDraw || 0) > bufferMaxAge) {
+        gl.deleteBuffer(entry.buffer);
+        buffers.delete(key);
+      }
+    }
+    for (const [key, entry] of antialiasBuffers) {
+      if (drawCounter - (entry.lastUsedDraw || 0) > bufferMaxAge) {
+        gl.deleteBuffer(entry.buffer);
+        antialiasBuffers.delete(key);
+      }
+    }
+    const maMaxAge = Math.max(256, movingAverageCache.size * 2);
+    for (const [key, entry] of movingAverageCache) {
+      if (drawCounter - (entry.lastUsedDraw || 0) > maMaxAge) {
+        movingAverageCache.delete(key);
+      }
+    }
+  };
 
   const setCommonUniforms = (
     activeLocations,
@@ -413,6 +489,10 @@ export const createLineRenderer = (gl) => {
       yRange,
     }) {
       const useAntialias = Boolean(antialiasLines);
+      drawCounter += 1;
+      if (drawCounter % 120 === 0) {
+        sweepStaleCaches();
+      }
       const activeProgram = useAntialias ? antialiasProgram : program;
       const activeLocations = useAntialias ? aaLocations : locations;
       gl.useProgram(activeProgram);
@@ -516,8 +596,7 @@ export const createLineRenderer = (gl) => {
               Math.max(0, pointCount - 1) *
               6 *
               AA_VERTEX_FLOAT_STRIDE;
-            const entry = getDynamicBuffer(
-              gl,
+            const entry = acquireBuffer(
               antialiasBuffers,
               series.id,
               requiredFloats,
@@ -574,8 +653,7 @@ export const createLineRenderer = (gl) => {
             return;
           }
 
-          const entry = getDynamicBuffer(
-            gl,
+          const entry = acquireBuffer(
             buffers,
             series.id,
             pointCount * 2,
@@ -651,7 +729,7 @@ export const createLineRenderer = (gl) => {
             } else if (singlePointEndpoint) {
               seriesEndpoints.set(series.id, singlePointEndpoint);
             }
-            const vertices = buildPatternedSeriesSegments({
+            const { vertices, count } = buildPatternedSeriesSegments({
               visiblePoints,
               pointCount,
               animatedPoint,
@@ -663,17 +741,12 @@ export const createLineRenderer = (gl) => {
                   ? [DOTTED_LENGTH_PX, DOTTED_GAP_PX]
                   : [DASH_LENGTH_PX, DASH_GAP_PX],
             });
-            if (vertices.length < 4) return;
+            if (count < 4) return;
             const [r, g, b] = hexToRgb(series.color);
             gl.uniform3f(locations.uColor, r, g, b);
             gl.uniform1f(locations.uOpacity, opacityForSeries(series));
-            const entry = getDynamicBuffer(
-              gl,
-              buffers,
-              series.id,
-              vertices.length,
-            );
-            entry.vertices.set(vertices, 0);
+            const entry = acquireBuffer(buffers, series.id, count);
+            entry.vertices.set(vertices.subarray(0, count), 0);
             gl.bindBuffer(gl.ARRAY_BUFFER, entry.buffer);
             gl.vertexAttribPointer(locations.aXy, 2, gl.FLOAT, false, 0, 0);
             gl.bufferSubData(
@@ -681,9 +754,9 @@ export const createLineRenderer = (gl) => {
               0,
               entry.vertices,
               0,
-              vertices.length,
+              count,
             );
-            gl.drawArrays(gl.LINES, 0, vertices.length / 2);
+            gl.drawArrays(gl.LINES, 0, count / 2);
           });
         }
       }
@@ -694,6 +767,7 @@ export const createLineRenderer = (gl) => {
           ? movingAverage
           : null,
         cache: movingAverageCache,
+        drawCounter,
       });
       if (movingSeries.length) {
         gl.enable(gl.BLEND);
@@ -718,7 +792,7 @@ export const createLineRenderer = (gl) => {
             plot.width,
           );
           if (visiblePoints.pointCount < 2) return;
-          const vertices = buildPatternedSeriesSegments({
+          const { vertices, count } = buildPatternedSeriesSegments({
             visiblePoints,
             pointCount: visiblePoints.pointCount,
             state,
@@ -726,14 +800,9 @@ export const createLineRenderer = (gl) => {
             plot,
             pattern: [DASH_LENGTH_PX, DASH_GAP_PX],
           });
-          if (vertices.length < 4) return;
-          const entry = getDynamicBuffer(
-            gl,
-            buffers,
-            series.id,
-            vertices.length,
-          );
-          entry.vertices.set(vertices, 0);
+          if (count < 4) return;
+          const entry = acquireBuffer(buffers, series.id, count);
+          entry.vertices.set(vertices.subarray(0, count), 0);
           const [r, g, b] = hexToRgb(series.color);
           gl.uniform3f(locations.uColor, r, g, b);
           gl.uniform1f(locations.uOpacity, opacityForSeries(series));
@@ -744,9 +813,9 @@ export const createLineRenderer = (gl) => {
             0,
             entry.vertices,
             0,
-            vertices.length,
+            count,
           );
-          gl.drawArrays(gl.LINES, 0, vertices.length / 2);
+          gl.drawArrays(gl.LINES, 0, count / 2);
         });
       }
       gl.disable(gl.BLEND);

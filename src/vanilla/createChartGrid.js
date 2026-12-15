@@ -299,6 +299,9 @@ class ChartGridController {
     this.destroyed = false;
     this.frame = null;
     this.structureDirty = true;
+    this.canvasDirty = true;
+    this.overlayDirty = true;
+    this.cellRefs = new WeakMap();
     this.focusedChartId = null;
     this.fullscreenChartId = null;
     this.rectangleZoomChartId = null;
@@ -384,12 +387,50 @@ class ChartGridController {
     if (this.fullscreenChartId && !ids.has(this.fullscreenChartId)) this.closeFullscreen();
   }
 
-  requestRender() {
+  scheduleFrame() {
     if (this.destroyed || this.frame != null) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = null;
-      this.render();
+      if (this.canvasDirty || this.structureDirty) {
+        this.canvasDirty = false;
+        this.overlayDirty = false;
+        this.render();
+      } else if (this.overlayDirty) {
+        this.overlayDirty = false;
+        this.renderOverlays(false);
+      }
     });
+  }
+
+  requestRender() {
+    this.canvasDirty = true;
+    this.overlayDirty = true;
+    this.scheduleFrame();
+  }
+
+  requestOverlayRender() {
+    this.overlayDirty = true;
+    this.scheduleFrame();
+  }
+
+  getCellRefs(node) {
+    let refs = this.cellRefs.get(node);
+    if (!refs) {
+      refs = {
+        titleWrap: node.querySelector("[data-title-wrap]"),
+        grid: node.querySelector("[data-grid-lines]"),
+        yAxis: node.querySelector("[data-y-axis]"),
+        xAxis: node.querySelector("[data-x-axis]"),
+        latestLayer: node.querySelector("[data-latest-lines]"),
+        toolbar: node.querySelector("[data-toolbar]"),
+        lastYAxisHtml: null,
+        lastXAxisHtml: null,
+        lastLatestHtml: null,
+        lastToolbarHtml: null,
+      };
+      this.cellRefs.set(node, refs);
+    }
+    return refs;
   }
 
   setOptions(next) {
@@ -641,23 +682,31 @@ class ChartGridController {
   }
 
   updateCells(layouts, axes, fullscreen) {
-    layouts.forEach(({ chart, descriptor, node }) => {
+    const gridOptions = this.options.gridLines === true ? {} : this.options.gridLines || {};
+    const gridBgSize = `${Math.max(8, Number(gridOptions.xSpacing) || 80)}px 100%, 100% ${Math.max(8, Number(gridOptions.ySpacing) || 48)}px`;
+    const yAxisBg = withAlpha(this.options.backgroundColor, 0.78);
+    const xAxisBg = withAlpha(this.options.backgroundColor, 0.7);
+    layouts.forEach(({ chart, descriptor, node, visible }) => {
+      if (!visible) return;
       const axis = axes[chart.id];
       const padding = getPlotPadding(chart, descriptor);
       const horizontal = axis?.orientation === "horizontal";
-      node.querySelector("[data-title-wrap]").classList.toggle("ring-1", this.focusedChartId === chart.id);
-      node.querySelector("[data-title-wrap]").classList.toggle("ring-primary/70", this.focusedChartId === chart.id);
-      const grid = node.querySelector("[data-grid-lines]");
-      const gridOptions = this.options.gridLines === true ? {} : this.options.gridLines || {};
+      const refs = this.getCellRefs(node);
+      const isFocused = this.focusedChartId === chart.id;
+      refs.titleWrap.classList.toggle("ring-1", isFocused);
+      refs.titleWrap.classList.toggle("ring-primary/70", isFocused);
+      const grid = refs.grid;
       grid.style.display = this.options.gridLines ? "block" : "none";
-      Object.assign(grid.style, {
-        left: `${padding.left}px`, right: `${padding.right}px`, top: `${padding.top}px`, bottom: `${padding.bottom}px`,
-        backgroundImage: "linear-gradient(to right, transparent calc(100% - 1px), currentColor calc(100% - 1px)), linear-gradient(to bottom, transparent calc(100% - 1px), currentColor calc(100% - 1px))",
-        backgroundSize: `${Math.max(8, Number(gridOptions.xSpacing) || 80)}px 100%, 100% ${Math.max(8, Number(gridOptions.ySpacing) || 48)}px`,
-      });
-      const yAxis = node.querySelector("[data-y-axis]");
-      yAxis.style.backgroundColor = withAlpha(this.options.backgroundColor, 0.78);
-      yAxis.innerHTML = (axis?.ticks || []).map((tick) => {
+      if (this.options.gridLines) {
+        Object.assign(grid.style, {
+          left: `${padding.left}px`, right: `${padding.right}px`, top: `${padding.top}px`, bottom: `${padding.bottom}px`,
+          backgroundImage: "linear-gradient(to right, transparent calc(100% - 1px), currentColor calc(100% - 1px)), linear-gradient(to bottom, transparent calc(100% - 1px), currentColor calc(100% - 1px))",
+          backgroundSize: gridBgSize,
+        });
+      }
+      const yAxis = refs.yAxis;
+      yAxis.style.backgroundColor = yAxisBg;
+      const yAxisHtml = (axis?.ticks || []).map((tick) => {
         const label = formatValueWithMaxDigits(
           tick.value,
           this.options.formatYValue,
@@ -679,9 +728,13 @@ class ChartGridController {
           );
           return `<div data-latest-value-label data-series-id="${escapeHtml(latest.id)}" data-series-name="${escapeHtml(latest.name)}" class="${interactive ? "pointer-events-auto cursor-default" : "pointer-events-none"} absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums shadow-sm" style="z-index:${hovered ? 2 : 1};top:${latest.top}px;background:${latest.color};color:${getTextColor(latest.color)}">${escapeHtml(label)}</div>`;
         }).join("");
-      const xAxis = node.querySelector("[data-x-axis]");
-      xAxis.style.backgroundColor = withAlpha(this.options.backgroundColor, 0.7);
-      xAxis.innerHTML = (axis?.xTicks || []).map((tick) => {
+      if (yAxisHtml !== refs.lastYAxisHtml) {
+        refs.lastYAxisHtml = yAxisHtml;
+        yAxis.innerHTML = yAxisHtml;
+      }
+      const xAxis = refs.xAxis;
+      xAxis.style.backgroundColor = xAxisBg;
+      const xAxisHtml = (axis?.xTicks || []).map((tick) => {
         const label = tick.categorical
           ? tick.label
           : this.options.formatXTick(tick.value);
@@ -695,8 +748,12 @@ class ChartGridController {
           ? `<div class="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="top:${tick.top}px">${escapeHtml(label)}</div>`
           : `<div class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-[11px] font-medium tabular-nums text-foreground/70" style="left:${tick.left}px">${escapeHtml(label)}</div>`;
       }).join("");
-      const latestLayer = node.querySelector("[data-latest-lines]");
-      latestLayer.innerHTML = this.options.showLatestValueLine ? (axis?.latestValues || []).filter((item) => item.left >= 0 && item.left <= axis.plotWidth).map((item) => {
+      if (xAxisHtml !== refs.lastXAxisHtml) {
+        refs.lastXAxisHtml = xAxisHtml;
+        xAxis.innerHTML = xAxisHtml;
+      }
+      const latestLayer = refs.latestLayer;
+      const latestHtml = this.options.showLatestValueLine ? (axis?.latestValues || []).filter((item) => item.left >= 0 && item.left <= axis.plotWidth).map((item) => {
         const highlighted =
           this.hoveredLatestValue?.chartId === chart.id &&
           this.hoveredLatestValue?.seriesId === item.id;
@@ -705,12 +762,17 @@ class ChartGridController {
           : 0.7;
         return `<div class="pointer-events-none absolute z-10" style="opacity:${opacity};left:${padding.left + item.left}px;top:${padding.top + item.top}px;height:1px;width:${Math.max(0, axis.plotWidth - item.left)}px;background-image:repeating-linear-gradient(to right,${item.color} 0 4px,transparent 4px 8px)"></div>`;
       }).join("") : "";
+      if (latestHtml !== refs.lastLatestHtml) {
+        refs.lastLatestHtml = latestHtml;
+        latestLayer.innerHTML = latestHtml;
+      }
       this.updateToolbar(node, chart, axis, fullscreen);
     });
   }
 
   updateToolbar(node, chart, axis, fullscreen) {
-    const target = node.querySelector("[data-toolbar]");
+    const refs = this.getCellRefs(node);
+    const target = refs.toolbar;
     const focused = fullscreen || this.focusedChartId === chart.id;
     const descriptor = this.chartDescriptors.get(chart.id);
     const drawingsAvailable = descriptor.capabilities.drawings;
@@ -739,7 +801,10 @@ class ChartGridController {
       html += "</div>";
       if (movingAverageAvailable && !this.options.disableDrawings && moving) html += this.movingAverageOptionsHtml(chart);
     }
-    target.innerHTML = html;
+    if (html !== refs.lastToolbarHtml) {
+      refs.lastToolbarHtml = html;
+      target.innerHTML = html;
+    }
   }
 
   movingAverageOptionsHtml(chart) {
@@ -751,12 +816,17 @@ class ChartGridController {
     </div>`;
   }
 
-  renderOverlays() {
+  renderOverlays(syncHeight = true) {
     const surface = this.fullscreenChartId ? this.fullscreenOverlay : this.container;
     const overlay = this.fullscreenChartId ? this.fullscreenOverlays : this.overlays;
     const layouts = this.fullscreenChartId ? this.fullscreenLayouts : this.layouts;
     if (!overlay) return;
-    overlay.style.height = `${surface.scrollHeight}px`;
+    if (syncHeight) {
+      const nextHeight = `${surface.scrollHeight}px`;
+      if (overlay.style.height !== nextHeight) {
+        overlay.style.height = nextHeight;
+      }
+    }
     let html = this.drawingOverlayHtml(layouts);
     html += this.topMarkersHtml(layouts);
     html += this.crosshairHtml();
@@ -1324,22 +1394,26 @@ class ChartGridController {
       tooltipX: point.x + 272 > layout.rect.x + layout.rect.width ? point.x - 272 : point.x + 12,
       tooltipY: clamp(point.y + 12, layout.plot.y, layout.rect.y + layout.rect.height - 140),
     };
-    this.requestRender();
+    this.requestOverlayRender();
   }
 
   refreshCrosshair(point, layout) {
     if (this.crosshair?.chartId === layout.chart.id) {
       this.updateCrosshair(point, layout);
-      return;
     }
     this.requestRender();
   }
 
   clearCrosshair() {
     if (!this.crosshair && !this.hoveredLatestValue) return;
+    const hadHoveredLatest = Boolean(this.hoveredLatestValue);
     this.crosshair = null;
     this.hoveredLatestValue = null;
-    this.requestRender();
+    if (hadHoveredLatest) {
+      this.requestRender();
+    } else {
+      this.requestOverlayRender();
+    }
   }
 
   hitDrawing(point, layout) {
